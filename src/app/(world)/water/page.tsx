@@ -70,7 +70,6 @@ export default function WaterPage() {
   const deleteWater = useWorld((s) => s.deleteWater);
   const updatePrefs = useWorld((s) => s.updatePrefs);
   const cue = useWorld((s) => s.cue);
-  const toast = useWorld((s) => s.toast);
   const today = useToday(prefs.timezone);
   const [picked, setDay] = useState<string | null>(null);
   const day = picked ?? today;
@@ -100,15 +99,12 @@ export default function WaterPage() {
 
   const add = async (ml: number) => {
     if (!ml || ml <= 0) return;
-    const before = total;
     const entry: WaterEntry = { id: uuid(), date: day, time: day === today ? timeKey(new Date(), prefs.timezone) : "12:00", amountMl: Math.min(3000, Math.round(ml)), createdAt: new Date().toISOString() };
     await saveWater(entry);
     play("water");
     setBurst((b) => b + 1);
-    if (goal && before < goal && before + entry.amountMl >= goal) {
-      cue("celebrate", t("water.reached"));
-      toast({ text: t("water.reached"), emoji: "💧", tone: "success" });
-    } else cue("drink", t("companion.says.drank"));
+    // Same calm reaction every time: reaching a drinking goal is never celebrated or rewarded.
+    cue("drink", t("companion.says.drank"));
   };
 
   const hours = Array.from({ length: 9 }, (_, i) => 6 + i * 2);
@@ -124,7 +120,7 @@ export default function WaterPage() {
             <div className="relative"><Bottle pct={pct} /><Burst kind="sparkles" count={10} spread={90} burstKey={burst} /></div>
             <p className="title mt-2 text-3xl">{t("water.drunk", { ml: total })}</p>
             {goal ? <p className="font-bold text-muted">{t("water.ofGoal", { goal })}</p> : null}
-            {goal && total >= goal ? <p className="chip mt-2">🎉 {t("water.reached")}</p> : null}
+            {goal && total >= goal ? <p className="mt-2 text-sm font-bold text-muted">{t("water.reached")}</p> : null}
           </div>
         </div>
         <div className="space-y-4">

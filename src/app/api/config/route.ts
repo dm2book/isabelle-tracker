@@ -19,9 +19,7 @@ export async function GET() {
     mode: cloud ? "cloud" : "local",
     pushConfigured: pushConfigured(),
     vapidPublicKey: pushConfigured() ? env.vapidPublic : null,
-    robuxProgram: settings.robuxEnabled,
     heartCap: settings.heartDailyCap,
-    robuxWeeklyCap: settings.robuxWeeklyCap,
   };
   return ok(config);
 }

@@ -5,6 +5,7 @@ import { useWorld } from "@/store/world";
 import { useT } from "@/lib/i18n/use";
 import { Companion } from "@/components/companion/Companion";
 import { Burst } from "@/components/effects/Burst";
+import { COLLECTIBLE_MAP } from "@/lib/catalog/collectibles";
 
 export function LevelUpOverlay() {
   const level = useWorld((s) => s.overlay.levelUp);
@@ -41,9 +42,10 @@ export function LevelUpOverlay() {
 export function GoldenOverlay() {
   const golden = useWorld((s) => s.overlay.golden);
   const setOverlay = useWorld((s) => s.setOverlay);
-  const { t } = useT();
-  const status = golden?.type === "golden" ? golden.robux : "disabled";
-  const key = status === "pending" ? "hearts.goldenPending" : status === "capped" ? "hearts.goldenCapped" : status === "demo" ? "hearts.goldenDemo" : "hearts.goldenDisabled";
+  const { t, tl, lang } = useT();
+  const g = golden?.type === "golden" ? golden : null;
+  const treasure = g ? COLLECTIBLE_MAP[g.treasure] : null;
+  const messages = tl("hearts.goldenMessages");
   return (
     <AnimatePresence>
       {golden && (
@@ -69,7 +71,20 @@ export function GoldenOverlay() {
               <path d="M-9 6 Q-8 3 -5 3" stroke="#fff" strokeWidth={1.4} fill="none" strokeLinecap="round" />
             </motion.svg>
             <p className="logo-type mt-2 text-4xl">{t("hearts.golden")}</p>
-            <p className="card mx-auto mt-4 max-w-xs p-4 font-bold">{t(key as never)}</p>
+            {g && treasure && (
+              <div className="card mx-auto mt-4 max-w-xs p-4">
+                <motion.p
+                  className="relative z-[1] text-5xl" aria-hidden
+                  initial={{ scale: 0, y: 24 }} animate={{ scale: [0, 1.2, 1], y: 0 }} transition={{ delay: 0.7, duration: 0.6 }}
+                >
+                  {treasure.emoji}
+                </motion.p>
+                <p className="title relative z-[1] mt-1">{t(g.isNew ? "hearts.goldenNew" : "hearts.goldenAgain", { name: treasure.name[lang] })}</p>
+                {messages.length > 0 && <p className="relative z-[1] mt-2 leading-relaxed">{t("hearts.goldenQuote", { text: messages[g.message % messages.length] })}</p>}
+                <p className="relative z-[1] mt-2 text-sm font-bold text-muted">{t("hearts.goldenProgress", { n: g.owned, total: g.total })}</p>
+                <p className="relative z-[1] text-sm font-bold text-muted">{t("notifications.earnedBoth", { xp: 50, coins: 100 })}</p>
+              </div>
+            )}
             <button className="btn btn-primary mt-5" data-autofocus onClick={() => setOverlay({ golden: null })}>
               💛 {t("common.ok")}
             </button>

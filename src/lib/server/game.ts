@@ -1,7 +1,7 @@
 import "server-only";
 import { serviceClient } from "./supabase";
 import { secureRand } from "./crypto";
-import { applyGameAction, initialGame, normalizeGame, type GameAction, type RobuxStatus } from "../game/engine";
+import { applyGameAction, initialGame, normalizeGame, type GameAction } from "../game/engine";
 import { notificationsFromEffects } from "../game/notify";
 import { dateKey, DEFAULT_TZ } from "../time";
 import { notifFromRow } from "./mappers";
@@ -12,7 +12,6 @@ import type { DerivedEvent } from "../game/derive";
 export interface RunCtx {
   tz?: string;
   lang?: Lang;
-  robux?: RobuxStatus;
   heartCap?: number;
 }
 
@@ -41,7 +40,7 @@ export async function runGame(userId: string, actions: GameAction[], ctx: RunCtx
     let game = state;
     const effects: Effect[] = [];
     for (const action of actions) {
-      const r = applyGameAction(game, action, { now: new Date(), tz, rand: secureRand, robux: ctx.robux ?? "disabled", heartCap: ctx.heartCap ?? 20 });
+      const r = applyGameAction(game, action, { now: new Date(), tz, rand: secureRand, heartCap: ctx.heartCap ?? 20 });
       game = r.game;
       effects.push(...r.effects);
     }

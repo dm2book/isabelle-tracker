@@ -6,7 +6,7 @@
 // never adds anything.
 import type { GameEventType, GameState, RewardLog } from "../types";
 import { ACHIEVEMENTS, activeQuests, levelFromXp, QUEST_MAP } from "./rules";
-import { COLLECTIBLE_MAP } from "../catalog/collectibles";
+import { COLLECTIBLE_MAP, GOLDEN_TREASURES } from "../catalog/collectibles";
 import { priceOf } from "../catalog";
 import { daysBetween } from "../time";
 import { normalizeGame } from "./engine";
@@ -99,7 +99,7 @@ export function sanitizeDeviceGame(raw: unknown, today: string, nowIso: string, 
       if (capped !== v) note("stats");
       if (capped) g.stats[k] = capped;
     }
-    const goldenOwned = (g.collectibles.golden_heart ?? 0) + (g.collectibles.golden_crown ?? 0);
+    const goldenOwned = GOLDEN_TREASURES.reduce((n, id) => n + (g.collectibles[id] ?? 0), 0);
     g.stats.goldenHearts = Math.min(int(src.stats.goldenHearts, 0, 1000), goldenOwned);
   }
 

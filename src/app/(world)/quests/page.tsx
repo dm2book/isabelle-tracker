@@ -78,7 +78,7 @@ export default function QuestsPage() {
             <div className="flex flex-wrap gap-2">
               <span className="chip">🪙 {game.coins}</span>
               <span className="chip">✨ {game.xp} XP</span>
-              {game.streak.count > 0 && <span className="chip">🔥 {t("quests.streak", { days: game.streak.count })}</span>}
+              {game.streak.count > 0 && <span className="chip">💞 {t("quests.streak", { days: game.streak.count })}</span>}
             </div>
           </div>
         </div>

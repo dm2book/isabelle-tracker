@@ -11,7 +11,7 @@ import { Burst } from "@/components/effects/Burst";
 import { Companion } from "@/components/companion/Companion";
 import { formatDay } from "@/components/ui/DayNav";
 import { COLLECTIBLE_MAP } from "@/lib/catalog/collectibles";
-import { DEFAULT_HEART_CAP, DEFAULT_ROBUX_WEEKLY_CAP } from "@/lib/game/rules";
+import { DEFAULT_HEART_CAP } from "@/lib/game/rules";
 import { currentSeason, isBirthday } from "@/lib/seasons";
 import { dateKey } from "@/lib/time";
 import { play } from "@/lib/sound";
@@ -28,18 +28,24 @@ function ScratchCard() {
   const opened = daily.surpriseOpened;
   const tiles = 12;
 
+  const reveal = () => {
+    if (sent.current) return;
+    sent.current = true; // the server also opens it only once a day, so a refresh never adds a reward
+    gameAction({ type: "surprise" }).then(() => {
+      setBurst((b) => b + 1);
+      play("sparkle");
+    });
+  };
   const scratch = (i: number) => {
     if (opened || cleared.has(i)) return;
     const next = new Set(cleared).add(i);
     setCleared(next);
     play("tap");
-    if (next.size >= 7 && !sent.current) {
-      sent.current = true;
-      gameAction({ type: "surprise" }).then(() => {
-        setBurst((b) => b + 1);
-        play("sparkle");
-      });
-    }
+    if (next.size >= 7) reveal();
+  };
+  const openAll = () => {
+    setCleared(new Set(Array.from({ length: tiles }, (_, i) => i)));
+    reveal();
   };
 
   return (
@@ -73,7 +79,12 @@ function ScratchCard() {
           </div>
         )}
       </div>
-      {!opened && <p className="mt-2 text-center text-sm font-bold text-muted">👆 {t("surprises.dailyHint")}</p>}
+      {!opened && (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          <p className="text-center text-sm font-bold text-muted">👆 {t("surprises.dailyHint")}</p>
+          <button type="button" className="btn btn-soft btn-sm" onClick={openAll}>{t("surprises.openNoScratch")}</button>
+        </div>
+      )}
     </Section>
   );
 }
@@ -165,10 +176,7 @@ export default function SurprisesPage() {
   const profile = useWorld((s) => s.profile);
   const look = useWorld((s) => s.prefs.companion);
   const tz = useWorld((s) => s.prefs.timezone);
-  const mode = useWorld((s) => s.mode);
-  const robux = useWorld((s) => s.config?.robuxProgram ?? false);
   const heartCap = useWorld((s) => s.config?.heartCap ?? DEFAULT_HEART_CAP);
-  const robuxCap = useWorld((s) => s.config?.robuxWeeklyCap ?? DEFAULT_ROBUX_WEEKLY_CAP);
   const openLetter = useWorld((s) => s.openLetter);
   const setOverlay = useWorld((s) => s.setOverlay);
   const [letter, setLetter] = useState<Letter | null>(null);
@@ -281,9 +289,7 @@ export default function SurprisesPage() {
             <li>💗 {t("surprises.oddsNormal")}</li>
             <li>⏱️ {t("surprises.oddsCap", { n: heartCap })}</li>
           </ul>
-          <p className="mt-2 text-sm text-muted">
-            {mode === "local" ? t("surprises.oddsDemo") : robux ? t("surprises.oddsRobuxOn", { cap: robuxCap }) : t("surprises.oddsRobuxOff")}
-          </p>
+          <p className="mt-2 text-sm text-muted">{t("surprises.oddsGoldenPrize")}</p>
         </Section>
       </div>
 

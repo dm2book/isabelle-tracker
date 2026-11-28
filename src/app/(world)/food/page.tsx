@@ -12,6 +12,7 @@ import { apiGet } from "@/lib/client/api";
 import { monthGrid, timeKey, weekDays } from "@/lib/time";
 import { uuid } from "@/lib/rooms/layout";
 import { play } from "@/lib/sound";
+import { canChooseNutritionNumbers, nutritionNumbersAllowed } from "@/lib/wellness";
 import type { FoodEntry, MealType } from "@/lib/types";
 
 const MEALS: { id: MealType; emoji: string }[] = [
@@ -23,7 +24,7 @@ const MEALS: { id: MealType; emoji: string }[] = [
 
 interface OffItem { code: string; name: string; brand: string; kcal100: number | null }
 
-function FoodSearch({ onUse }: { onUse: (name: string, portion: string, kcal: number | null) => void }) {
+function FoodSearch({ onUse, numbers }: { onUse: (name: string, portion: string, kcal: number | null) => void; numbers: boolean }) {
   const { t, lang } = useT();
   const [q, setQ] = useState("");
   const [items, setItems] = useState<OffItem[] | null>(null);
@@ -71,15 +72,19 @@ function FoodSearch({ onUse }: { onUse: (name: string, portion: string, kcal: nu
       {pick ? (
         <div className="space-y-2">
           <p className="font-bold">{pick.name} {pick.brand && <span className="text-muted">· {pick.brand}</span>}</p>
-          <p className="text-sm">{pick.kcal100 != null ? t("food.per100", { kcal: pick.kcal100 }) : t("food.noKcal")}</p>
-          <label className="flex items-center gap-2">
-            <span className="text-sm font-bold">{t("food.grams")}</span>
-            <input className="field max-w-28" inputMode="numeric" value={grams} onChange={(e) => setGrams(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))} />
-            {kcal != null && <span className="chip">≈ {kcal} {t("food.kcal")}</span>}
-          </label>
+          {numbers && (
+            <>
+              <p className="text-sm">{pick.kcal100 != null ? t("food.per100", { kcal: pick.kcal100 }) : t("food.noKcal")}</p>
+              <label className="flex items-center gap-2">
+                <span className="text-sm font-bold">{t("food.grams")}</span>
+                <input className="field max-w-28" inputMode="numeric" value={grams} onChange={(e) => setGrams(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))} />
+                {kcal != null && <span className="chip">≈ {kcal} {t("food.kcal")}</span>}
+              </label>
+            </>
+          )}
           <div className="flex gap-2">
             <button className="btn btn-ghost btn-sm" onClick={() => setPick(null)}>{t("common.back")}</button>
-            <button className="btn btn-primary btn-sm" onClick={() => onUse(pick.brand ? `${pick.name} (${pick.brand})` : pick.name, `${g || 100} g`, kcal)}>{t("food.useResult")}</button>
+            <button className="btn btn-primary btn-sm" onClick={() => onUse(pick.brand ? `${pick.name} (${pick.brand})` : pick.name, numbers ? `${g || 100} g` : "", numbers ? kcal : null)}>{t("food.useResult")}</button>
           </div>
           <p className="text-[0.7rem] text-muted">{t("food.source")}</p>
         </div>
@@ -91,7 +96,7 @@ function FoodSearch({ onUse }: { onUse: (name: string, portion: string, kcal: nu
               <li key={`${it.code}-${it.name}`}>
                 <button className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-surface" onClick={() => setPick(it)}>
                   <span className="min-w-0 flex-1 truncate text-sm font-bold">{it.name}{it.brand && <span className="font-normal text-muted"> · {it.brand}</span>}</span>
-                  <span className="shrink-0 text-xs text-muted">{it.kcal100 != null ? `${it.kcal100} kcal/100g` : "—"}</span>
+                  {numbers && <span className="shrink-0 text-xs text-muted">{it.kcal100 != null ? `${it.kcal100} kcal/100g` : "—"}</span>}
                 </button>
               </li>
             ))}
@@ -107,7 +112,7 @@ function EntrySheet({ open, onClose, initial, day }: { open: boolean; onClose: (
   const saveFood = useWorld((s) => s.saveFood);
   const cue = useWorld((s) => s.cue);
   const toast = useWorld((s) => s.toast);
-  const showCalories = useWorld((s) => s.prefs.wellness.showCalories);
+  const showCalories = useWorld((s) => nutritionNumbersAllowed(s.prefs));
   const tz = useWorld((s) => s.prefs.timezone);
   const [e, setE] = useState<Partial<FoodEntry>>({});
   const [searching, setSearching] = useState(false);
@@ -138,7 +143,8 @@ function EntrySheet({ open, onClose, initial, day }: { open: boolean; onClose: (
     onClose();
     await saveFood(entry);
     toast({ text: t("food.saved"), emoji: "🍓", tone: "success" });
-    cue("eat", t("companion.says.ate"));
+    // Same calm reaction for every entry: Mimi's mood never depends on food.
+    cue("wave", t("companion.says.ate"));
     play("chime");
   };
 
@@ -147,7 +153,7 @@ function EntrySheet({ open, onClose, initial, day }: { open: boolean; onClose: (
       <div className="space-y-4">
         <Seg<MealType> label={t("food.meal")} value={(e.meal as MealType) ?? "lunch"} onChange={(meal) => setE((x) => ({ ...x, meal }))} options={MEALS.map((m) => ({ id: m.id, label: `${m.emoji} ${t(`food.meals.${m.id}`)}` }))} />
         {!e.id && (searching ? (
-          <FoodSearch onUse={(name, portion, kcal) => { setE((x) => ({ ...x, name, portion, calories: kcal, source: "openfoodfacts" })); setSearching(false); }} />
+          <FoodSearch numbers={showCalories} onUse={(name, portion, kcal) => { setE((x) => ({ ...x, name, portion, calories: kcal ?? x.calories ?? null, source: "openfoodfacts" })); setSearching(false); }} />
         ) : (
           <button className="btn btn-soft btn-sm" onClick={() => setSearching(true)}><Search size={16} /> {t("food.searchTitle")}</button>
         ))}
@@ -210,8 +216,9 @@ export default function FoodPage() {
   const entries = (byDay.get(day) ?? []).sort((a, b) => a.time.localeCompare(b.time));
   const total = entries.reduce((s, e) => s + (e.calories ?? 0), 0);
   const hasCal = entries.some((e) => e.calories != null);
-  const ref = prefs.wellness.calorieReference;
-  const show = prefs.wellness.showCalories;
+  const show = nutritionNumbersAllowed(prefs);
+  const canChoose = canChooseNutritionNumbers(prefs);
+  const ref = show ? prefs.wellness.calorieReference : null;
   const week = weekDays(day);
   const [y, m] = day.split("-").map(Number);
   const grid = monthGrid(y, m);
@@ -304,6 +311,7 @@ export default function FoodPage() {
         </Section>
       </div>
 
+      {canChoose && (
       <Section title={t("food.reference")}>
         <p className="mb-3 text-sm text-muted">{t("food.referenceHint")}</p>
         <div className="flex flex-wrap items-center gap-2">
@@ -319,6 +327,7 @@ export default function FoodPage() {
         </div>
         <div className="mt-2"><Toggle label={t("settings.showCalories")} checked={show} onChange={(v) => updatePrefs((p) => ({ ...p, wellness: { ...p.wellness, showCalories: v } }))} /></div>
       </Section>
+      )}
 
       <p className="px-2 text-center text-sm text-muted">💗 {t("food.gentle")}</p>
       <EntrySheet open={!!sheet} onClose={() => setSheet(null)} initial={sheet} day={day} />

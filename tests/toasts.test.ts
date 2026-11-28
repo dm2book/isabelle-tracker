@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addReward, MAX_TOASTS, pushToast, REWARD_KEY, type Toast } from "@/lib/toasts";
+import { addReward, isEmptyReward, MAX_REWARD_ITEMS, MAX_TOASTS, pushToast, REWARD_KEY, type Toast } from "@/lib/toasts";
 import { applyGameAction, initialGame, type EngineCtx, type GameAction } from "@/lib/game/engine";
 import { activeQuests } from "@/lib/game/rules";
 import { dateKey, seeded } from "@/lib/time";
@@ -17,6 +17,33 @@ describe("merged XP toasts", () => {
     expect(rewards).toHaveLength(1);
     expect(rewards[0]).toMatchObject({ id: "id-0", xp: 45, coins: 0, bump: 4 });
     expect(id).toBe("id-0");
+  });
+
+  it("puts treasures, quests and achievements in the same single toast", () => {
+    let list = addReward([], { xp: 10, items: [{ emoji: "🧁", text: "Macaron rose" }] }, "a").toasts;
+    list = addReward(list, { coins: 20, items: [{ emoji: "⭐", text: "Quête terminée" }] }, "b").toasts;
+    list = addReward(list, { items: [{ emoji: "🧁", text: "Macaron rose" }, { emoji: "🏆", text: "Nouveau succès" }] }, "c").toasts;
+    const rewards = list.filter((t) => t.key === REWARD_KEY);
+    expect(rewards).toHaveLength(1);
+    expect(rewards[0]).toMatchObject({ xp: 10, coins: 20 });
+    expect(rewards[0].items).toEqual([
+      { emoji: "🧁", text: "Macaron rose", n: 2 },
+      { emoji: "⭐", text: "Quête terminée", n: 1 },
+      { emoji: "🏆", text: "Nouveau succès", n: 1 },
+    ]);
+  });
+
+  it("ten quick rewards still make one toast with a bounded summary", () => {
+    let list: Toast[] = [];
+    for (let i = 0; i < 10; i++) list = addReward(list, { xp: 5, coins: 2, items: [{ emoji: "✨", text: `Objet ${i}` }] }, `id-${i}`).toasts;
+    const rewards = list.filter((t) => t.key === REWARD_KEY);
+    expect(rewards).toHaveLength(1);
+    expect(rewards[0]).toMatchObject({ xp: 50, coins: 20, bump: 9 });
+    expect(rewards[0].items).toHaveLength(MAX_REWARD_ITEMS);
+    expect(rewards[0].items?.at(-1)?.text).toBe("Objet 9");
+    expect(isEmptyReward({})).toBe(true);
+    expect(isEmptyReward({ items: [] })).toBe(true);
+    expect(isEmptyReward({ items: [{ emoji: "✨", text: "x" }] })).toBe(false);
   });
 
   it("keeps coins and XP totals separately and ignores negative amounts", () => {
@@ -45,7 +72,7 @@ describe("merged XP toasts", () => {
   it("shows exactly the XP the game stored (no XP lost by merging)", () => {
     const now = new Date("2026-11-04T10:00:00Z");
     const today = dateKey(now, "Europe/Paris");
-    const ctx: EngineCtx = { now, tz: "Europe/Paris", rand: seeded(7), robux: "disabled", heartCap: 20 };
+    const ctx: EngineCtx = { now, tz: "Europe/Paris", rand: seeded(7), heartCap: 20 };
     let g = initialGame(today);
     const startXp = g.xp;
     let list: Toast[] = [];

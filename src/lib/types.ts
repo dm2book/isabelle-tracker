@@ -101,6 +101,8 @@ export interface RoomPreset {
   room: Omit<Room, "id" | "createdAt" | "updatedAt">;
 }
 
+export type AgeGroup = "under15" | "15to17" | "adult";
+
 export interface Preferences {
   lang: Lang;
   mode: ColorMode;
@@ -120,7 +122,11 @@ export interface Preferences {
     waterGoalMl: number | null;
     glassSizes: number[];
   };
-  privacy: { wellnessOnHome: boolean };
+  privacy: {
+    wellnessOnHome: boolean;
+    /** The age group Isabelle enters herself. Unknown counts as under 18. */
+    ageGroup: AgeGroup | null;
+  };
   roomPresets: RoomPreset[];
   favoriteItems: string[];
   tasks: PersonalTask[];
@@ -340,6 +346,7 @@ export interface GameState {
     visited: string[];
     eventXp: number;
   };
+  /** Days together: the number of different days with a visit. Only ever goes up. */
   streak: { last: string; count: number };
   recentHearts: string[];
   history: RewardLog[];
@@ -363,7 +370,8 @@ export type Effect =
   | { type: "quest_done"; questId: string }
   | { type: "achievement"; id: string }
   | { type: "message"; key: string; params?: Record<string, string | number> }
-  | { type: "golden"; robux: "pending" | "disabled" | "capped" | "demo" };
+  /** A golden heart: a golden treasure (new ones first), a message from Mimi. Never real money. */
+  | { type: "golden"; treasure: string; isNew: boolean; owned: number; total: number; message: number };
 
 export interface GameResult {
   game: GameState;
@@ -392,7 +400,5 @@ export interface PublicConfig {
   mode: AppMode;
   pushConfigured: boolean;
   vapidPublicKey: string | null;
-  robuxProgram: boolean;
   heartCap: number;
-  robuxWeeklyCap: number;
 }

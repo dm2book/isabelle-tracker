@@ -1,8 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { Session } from "./supabase";
-import { hasAdminRole, serviceClient } from "./supabase";
-import { env } from "./env";
+import { serviceClient } from "./supabase";
 import { HttpError } from "./http";
 import { runEvents, runGame, type RunCtx, type RunResult } from "./game";
 import { getAppSettings } from "./settings";
@@ -35,26 +34,6 @@ function must<T>(r: { error: unknown; data?: T }) {
 }
 
 const idOnly = z.object({ id: z.string().max(60) });
-
-async function adminUserIds(): Promise<string[]> {
-  if (!env.adminEmails.length) return [];
-  const { data } = await serviceClient().auth.admin.listUsers({ page: 1, perPage: 200 });
-  return (data?.users ?? []).filter((u) => hasAdminRole(u)).map((u) => u.id);
-}
-
-async function robuxStatusFor(userId: string) {
-  const settings = await getAppSettings();
-  if (!settings.robuxEnabled) return { status: "disabled" as const, settings };
-  const since = new Date(Date.now() - 7 * 86400_000).toISOString();
-  const { count } = await serviceClient()
-    .from("reward_events")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .eq("tier", "golden")
-    .in("status", ["pending", "fulfilled"])
-    .gte("created_at", since);
-  return { status: (count ?? 0) >= settings.robuxWeeklyCap ? ("capped" as const) : ("eligible" as const), settings };
-}
 
 export async function handleOp(s: Session, op: string, payload: unknown): Promise<OpResult> {
   const uid = s.user.id;
@@ -136,24 +115,16 @@ export async function handleOp(s: Session, op: string, payload: unknown): Promis
     case "heart.pop": {
       const ticket = heartTicketSchema.parse(p.ticket);
       if (!verifyHeart(ticket, uid)) throw new HttpError("expired", 400);
-      const golden = ticket.variant === "golden";
-      const { status, settings } = golden ? await robuxStatusFor(uid) : { status: "disabled" as const, settings: await getAppSettings() };
+      const settings = await getAppSettings();
       // Claim the ticket first: the unique heart_id makes every heart single-use.
+      // Golden hearts are only virtual treasures: no real reward, and nobody else is told about them.
       const ins = await serviceClient()
         .from("reward_events")
-        .insert({ user_id: uid, heart_id: ticket.id, tier: ticket.variant, status: golden ? (status === "eligible" ? "pending" : status) : "none" })
+        .insert({ user_id: uid, heart_id: ticket.id, tier: ticket.variant, status: "none" })
         .select("id")
         .single();
       if (ins.error) throw new HttpError(ins.error.code === "23505" ? "already_done" : "db_error", ins.error.code === "23505" ? 409 : 500);
-      const res = await runGame(uid, [{ type: "heart_pop", heartId: ticket.id, variant: ticket.variant }], { ...ctx, robux: status, heartCap: settings.heartDailyCap });
-      if (golden && status === "eligible") {
-        const admins = await adminUserIds();
-        for (const a of admins) {
-          await serviceClient().from("notifications").insert({ user_id: a, kind: "rare", title: "💛 Cœur d’or trouvé !", body: "Une récompense attend ta préparation dans l’Espace Ewan.", link: "/admin" });
-          await sendPush(a, { title: "💛 Cœur d’or", body: "Une récompense attend ta préparation.", url: "/admin", tag: "golden" });
-        }
-      }
-      return res;
+      return runGame(uid, [{ type: "heart_pop", heartId: ticket.id, variant: ticket.variant }], { ...ctx, heartCap: settings.heartDailyCap });
     }
     case "notif.read": {
       must(await s.db.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", idOnly.parse(p).id).is("read_at", null));

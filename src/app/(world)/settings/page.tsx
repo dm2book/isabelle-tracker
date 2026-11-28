@@ -13,6 +13,7 @@ import { disablePush, enablePush, pushState, type PushState } from "@/lib/client
 import { THEME_CACHE_KEY } from "@/lib/theme/apply";
 import type { ColorMode, NotificationKind, ReminderSlot } from "@/lib/types";
 import { ImportPanel } from "@/components/shell/ImportPanel";
+import { canChooseNutritionNumbers } from "@/lib/wellness";
 
 const TIMEZONES = ["Europe/Paris", "Europe/London", "Europe/Brussels", "Europe/Zurich", "America/Montreal", "America/New_York", "America/Los_Angeles", "Asia/Tokyo", "Australia/Sydney", "Indian/Reunion", "Pacific/Tahiti", "America/Martinique"];
 const MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
@@ -182,7 +183,7 @@ export default function SettingsPage() {
         <div className="divide-y-2 divide-dashed divide-line">
           <Toggle label={t("settings.foodEnabled")} checked={prefs.wellness.foodEnabled} onChange={(v) => setW({ foodEnabled: v })} />
           <Toggle label={t("settings.waterEnabled")} checked={prefs.wellness.waterEnabled} onChange={(v) => setW({ waterEnabled: v })} />
-          <Toggle label={t("settings.showCalories")} checked={prefs.wellness.showCalories} onChange={(v) => setW({ showCalories: v })} />
+          {canChooseNutritionNumbers(prefs) && <Toggle label={t("settings.showCalories")} checked={prefs.wellness.showCalories} onChange={(v) => setW({ showCalories: v })} />}
           <Toggle label={t("settings.wellnessOnHome")} checked={prefs.privacy.wellnessOnHome} onChange={(v) => updatePrefs((p) => ({ ...p, privacy: { ...p.privacy, wellnessOnHome: v } }))} />
         </div>
       </Section>

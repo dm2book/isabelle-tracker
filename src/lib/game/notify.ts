@@ -2,6 +2,7 @@
 import type { AppNotification, Effect, Lang } from "../types";
 import { translate } from "../i18n";
 import { QUEST_MAP } from "./rules";
+import { COLLECTIBLE_MAP } from "../catalog/collectibles";
 
 export type NewNotification = Omit<AppNotification, "id" | "readAt" | "createdAt">;
 
@@ -21,8 +22,8 @@ export function notificationsFromEffects(effects: Effect[], lang: Lang): NewNoti
     } else if (e.type === "level") {
       out.push({ kind: "event", title: translate(lang, "notifications.levelUp", { level: e.level }), body: translate(lang, "notifications.levelUpBody"), link: "/quests" });
     } else if (e.type === "golden") {
-      const key = e.robux === "pending" ? "hearts.goldenPending" : e.robux === "capped" ? "hearts.goldenCapped" : e.robux === "demo" ? "hearts.goldenDemo" : "hearts.goldenDisabled";
-      out.push({ kind: "rare", title: translate(lang, "notifications.goldenTitle"), body: translate(lang, key), link: "/surprises" });
+      const name = COLLECTIBLE_MAP[e.treasure]?.name[lang] ?? e.treasure;
+      out.push({ kind: "rare", title: translate(lang, "notifications.goldenTitle"), body: translate(lang, e.isNew ? "hearts.goldenNew" : "hearts.goldenAgain", { name }), link: "/surprises" });
     }
   }
   return out;

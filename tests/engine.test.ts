@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { applyGameAction, GameError, initialGame, rollHeartVariant, type EngineCtx, type GameAction } from "@/lib/game/engine";
 import { activeQuests, dailyQuests, levelFromXp, xpForLevel } from "@/lib/game/rules";
+import { GOLDEN_TREASURES } from "@/lib/catalog/collectibles";
 import { dateKey, seeded } from "@/lib/time";
 import type { GameState } from "@/lib/types";
 
 const NOW = new Date("2026-10-31T10:00:00Z");
 const today = dateKey(NOW, "Europe/Paris");
-const ctx = (over: Partial<EngineCtx> = {}): EngineCtx => ({ now: NOW, tz: "Europe/Paris", rand: seeded(42), robux: "disabled", heartCap: 20, ...over });
+const ctx = (over: Partial<EngineCtx> = {}): EngineCtx => ({ now: NOW, tz: "Europe/Paris", rand: seeded(42), heartCap: 20, ...over });
 const run = (g: GameState, a: GameAction, c = ctx()) => applyGameAction(g, a, c);
 
 describe("levels", () => {
@@ -82,13 +83,22 @@ describe("hearts", () => {
     expect(() => run(g, { type: "heart_pop", heartId: "h9", variant: "pink" }, ctx({ heartCap: 3 }))).toThrow(/limit/);
   });
 
-  it("golden hearts report the Robux status decided by the server", () => {
-    const g = initialGame(today);
-    const eligible = run(g, { type: "heart_pop", heartId: "g1", variant: "golden" }, ctx({ robux: "eligible" }));
-    expect(eligible.effects).toContainEqual({ type: "golden", robux: "pending" });
-    const off = run(g, { type: "heart_pop", heartId: "g2", variant: "golden" }, ctx({ robux: "disabled" }));
-    expect(off.effects).toContainEqual({ type: "golden", robux: "disabled" });
-    expect(off.game.collectibles.golden_heart ?? off.game.collectibles.golden_crown).toBe(1);
+  it("golden hearts give every golden treasure once before any repeat, and never anything real", () => {
+    let g = initialGame(today);
+    const seen: string[] = [];
+    for (let i = 0; i < GOLDEN_TREASURES.length; i++) {
+      const r = run(g, { type: "heart_pop", heartId: `g${i}`, variant: "golden" });
+      const e = r.effects.find((x) => x.type === "golden");
+      expect(e).toMatchObject({ type: "golden", isNew: true, owned: i + 1, total: GOLDEN_TREASURES.length });
+      seen.push(e && e.type === "golden" ? e.treasure : "");
+      // Only virtual rewards: nothing in the effect or the log mentions Robux or real gifts.
+      expect(JSON.stringify(r.effects) + JSON.stringify(r.game.history)).not.toMatch(/robux|pending/i);
+      g = r.game;
+    }
+    expect(seen).toEqual([...GOLDEN_TREASURES]);
+    expect(g.achievements.golden_collection).toBeTruthy();
+    const again = run(g, { type: "heart_pop", heartId: "g-extra", variant: "golden" });
+    expect(again.effects.find((x) => x.type === "golden")).toMatchObject({ isNew: false, owned: GOLDEN_TREASURES.length });
   });
 
   it("rolls ~1% golden and ~6% rainbow", () => {
@@ -111,6 +121,20 @@ describe("activity XP", () => {
     let g = initialGame(today);
     for (let i = 0; i < 200; i++) g = run(g, { type: "track", event: "hug" }).game;
     expect(g.daily.eventXp).toBeLessThanOrEqual(150);
+  });
+
+  it("counts days together without ever resetting after a missed day", () => {
+    const at = (iso: string) => ctx({ now: new Date(iso) });
+    let g = initialGame("2026-11-01");
+    g = run(g, { type: "visit" }, at("2026-11-01T10:00:00Z")).game;
+    g = run(g, { type: "visit" }, at("2026-11-01T18:00:00Z")).game; // same day: counted once
+    g = run(g, { type: "visit" }, at("2026-11-02T10:00:00Z")).game;
+    g = run(g, { type: "visit" }, at("2026-11-06T10:00:00Z")).game; // three days skipped: no loss
+    expect(g.streak.count).toBe(3);
+    g = run(g, { type: "visit" }, at("2026-11-04T10:00:00Z")).game; // clock set back: not counted twice
+    expect(g.streak.count).toBe(3);
+    for (const d of ["07", "08", "09", "10"]) g = run(g, { type: "visit" }, at(`2026-11-${d}T10:00:00Z`)).game;
+    expect(g.achievements.streak_7).toBeTruthy();
   });
 
   it("counts each visited room once per day", () => {

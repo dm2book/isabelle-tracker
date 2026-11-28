@@ -38,7 +38,7 @@ self.addEventListener("push", (event) => {
   let data = { title: "Le Petit Monde d’Isabelle", body: "", url: "/home", tag: undefined };
   try {
     data = { ...data, ...event.data.json() };
-  } catch (e) {
+  } catch {
     /* ignore malformed payloads */
   }
   event.waitUntil(

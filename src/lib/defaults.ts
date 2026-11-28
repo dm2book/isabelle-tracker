@@ -48,12 +48,15 @@ export function defaultPrefs(lang: Lang = "fr"): Preferences {
     wellness: {
       foodEnabled: true,
       waterEnabled: true,
-      showCalories: true,
+      // Calories stay off: they are only offered to an adult who chooses them (see lib/wellness.ts).
+      showCalories: false,
       calorieReference: null,
-      waterGoalMl: 1500,
+      // No drinking goal unless Isabelle sets one herself.
+      waterGoalMl: null,
       glassSizes: [150, 250, 330, 500],
     },
-    privacy: { wellnessOnHome: true },
+    // Food and water stay off Home, so nobody looking at the screen sees them, unless Isabelle chooses otherwise.
+    privacy: { wellnessOnHome: false, ageGroup: null },
     roomPresets: [],
     favoriteItems: [],
     tasks: [],

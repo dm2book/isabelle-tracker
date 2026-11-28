@@ -13,7 +13,8 @@ import { dateKey } from "@/lib/time";
 import type { BowId, CompanionLook } from "@/lib/types";
 
 const ANIMS: CompanionAnim[] = ["wave", "dance", "kiss", "hug", "celebrate", "sleep", "eat", "drink", "present", "play"];
-const MOODS: Mood[] = ["happy", "excited", "sleepy", "relaxed", "hungry", "celebrating", "loving"];
+// "hungry" is left out on purpose: Mimi is never shown as hungry.
+const MOODS: Mood[] = ["happy", "excited", "sleepy", "relaxed", "celebrating", "loving"];
 const BOWS: BowId[] = ["classic", "big", "flower", "heart", "star", "crown", "none"];
 
 export default function CompanionPage() {

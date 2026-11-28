@@ -27,8 +27,12 @@ function rewardText(lang: Lang, t: Toast) {
   const coins = t.coins ?? 0;
   if (xp && coins) return translate(lang, "notifications.earnedBoth", { xp, coins });
   if (xp) return translate(lang, "notifications.earnedXp", { n: xp });
-  return translate(lang, "notifications.earnedCoins", { n: coins });
+  if (coins) return translate(lang, "notifications.earnedCoins", { n: coins });
+  return "";
 }
+
+/** How many summary lines the toast shows before "+N". */
+const SHOWN_ITEMS = 3;
 
 function textOf(lang: Lang, text: string, tone?: string) {
   if (tone === "error" && ERROR_KEYS[text]) return translate(lang, ERROR_KEYS[text]);
@@ -51,6 +55,8 @@ function useEffectsProcessor() {
     const lang = st.prefs.lang;
     let coins = 0;
     let xp = 0;
+    let special = false;
+    const items: { emoji: string; text: string }[] = [];
     for (const e of effects) {
       if (e.type === "coins") coins += e.amount;
       else if (e.type === "xp") xp += e.amount;
@@ -59,14 +65,15 @@ function useEffectsProcessor() {
         play("levelup");
       } else if (e.type === "collectible") {
         const c = COLLECTIBLE_MAP[e.id];
-        st.toast({ text: translate(lang, "hearts.collectible", { name: c?.name[lang] ?? e.id }), emoji: c?.emoji ?? "✨", tone: "reward" });
+        items.push({ emoji: c?.emoji ?? "✨", text: c?.name[lang] ?? e.id });
       } else if (e.type === "quest_done") {
-        st.toast({ text: translate(lang, "notifications.questDone", { name: questName(lang, e.questId) }), emoji: "⭐", tone: "success" });
-        play("chime");
+        items.push({ emoji: "⭐", text: translate(lang, "notifications.questDone", { name: questName(lang, e.questId) }) });
+        special = true;
       } else if (e.type === "achievement") {
-        st.toast({ text: translate(lang, "notifications.achievement", { name: translate(lang, `quests.ach.${e.id}`) }), emoji: "🏆", tone: "success" });
+        items.push({ emoji: "🏆", text: translate(lang, "notifications.achievement", { name: translate(lang, `quests.ach.${e.id}`) }) });
+        special = true;
       } else if (e.type === "item") {
-        st.toast({ text: translate(lang, "inventory.bought"), emoji: "🎀", tone: "reward" });
+        items.push({ emoji: "🎀", text: translate(lang, "inventory.bought") });
       } else if (e.type === "golden") {
         st.setOverlay({ golden: e });
         play("gift");
@@ -76,11 +83,11 @@ function useEffectsProcessor() {
         st.cue("celebrate", msgs[i % msgs.length]);
       }
     }
-    if (coins || xp) {
-      // One reward toast: amounts earned in quick succession are added up (display only —
-      // the game state already holds the real XP and coins).
-      st.reward({ xp, coins });
-      play("coin");
+    if (coins || xp || items.length) {
+      // One reward toast: everything earned in quick succession is summed and listed together
+      // (display only — the game state already holds what was really earned).
+      st.reward({ xp, coins, items });
+      play(special ? "chime" : "coin");
     }
   }, [pending, tl]);
 }
@@ -101,16 +108,24 @@ export function Toasts() {
             initial={{ opacity: 0, y: -20, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
-            className={`pointer-events-auto flex max-w-md items-center gap-2 rounded-full px-4 py-2.5 text-left font-bold shadow-lg ${
+            className={`pointer-events-auto flex max-w-md items-center gap-2 px-4 py-2.5 text-left font-bold shadow-lg ${t.items?.length ? "rounded-3xl" : "rounded-full"} ${
               t.tone === "error" ? "bg-[#FFE1E6] text-[#7A1230]" : t.tone === "reward" ? "bg-primary text-on-primary" : "bg-surface text-ink"
             }`}
           >
             {t.key === REWARD_KEY ? (
               <>
-                <span aria-hidden className="text-lg">{t.xp ? "✨" : "🪙"}</span>
-                {/* Re-keyed on every update so the total "pops" when more points arrive */}
-                <motion.span key={t.bump} className="text-sm" initial={{ scale: t.bump ? 1.12 : 1 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}>
-                  {rewardText(lang, t)}
+                <span aria-hidden className="self-start text-lg">{t.xp ? "✨" : t.coins ? "🪙" : t.items?.[0]?.emoji ?? "✨"}</span>
+                {/* Re-keyed on every update so the summary "pops" when more arrives */}
+                <motion.span key={t.bump} className="min-w-0 text-sm" initial={{ scale: t.bump ? 1.06 : 1 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}>
+                  {rewardText(lang, t) && <span className="block">{rewardText(lang, t)}</span>}
+                  {t.items?.slice(-SHOWN_ITEMS).map((it) => (
+                    <span key={`${it.emoji}${it.text}`} className="block font-semibold opacity-90">
+                      <span aria-hidden>{it.emoji}</span> {it.text}{it.n > 1 ? ` ×${it.n}` : ""}
+                    </span>
+                  ))}
+                  {(t.items?.length ?? 0) > SHOWN_ITEMS && (
+                    <span className="block text-xs opacity-80">{translate(lang, "notifications.andMore", { n: (t.items?.length ?? 0) - SHOWN_ITEMS })}</span>
+                  )}
                 </motion.span>
               </>
             ) : (

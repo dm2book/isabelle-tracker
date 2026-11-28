@@ -39,7 +39,14 @@ export const COLLECTIBLES: CollectibleDef[] = [
   { id: "butterfly", set: "magic", emoji: "🦋", rarity: "common", name: { fr: "Papillon", en: "Butterfly" } },
   { id: "golden_heart", set: "golden", emoji: "💛", rarity: "legendary", name: { fr: "Cœur d’or", en: "Golden heart" } },
   { id: "golden_crown", set: "golden", emoji: "👑", rarity: "legendary", name: { fr: "Couronne d’or", en: "Golden crown" } },
+  { id: "golden_star", set: "golden", emoji: "🌟", rarity: "legendary", name: { fr: "Étoile d’or", en: "Golden star" } },
+  { id: "golden_ribbon", set: "golden", emoji: "🎀", rarity: "legendary", name: { fr: "Ruban d’or", en: "Golden ribbon" } },
+  { id: "golden_moon", set: "golden", emoji: "🌕", rarity: "legendary", name: { fr: "Lune dorée", en: "Golden moon" } },
+  { id: "golden_key", set: "golden", emoji: "🗝️", rarity: "legendary", name: { fr: "Petite clé d’or", en: "Little golden key" } },
 ];
+
+/** Golden hearts give these in order, so each one is a new treasure until the set is complete. */
+export const GOLDEN_TREASURES = ["golden_heart", "golden_star", "golden_ribbon", "golden_moon", "golden_key", "golden_crown"] as const;
 
 export const COLLECTIBLE_MAP: Record<string, CollectibleDef> = Object.fromEntries(COLLECTIBLES.map((c) => [c.id, c]));
 

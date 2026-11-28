@@ -14,7 +14,7 @@ import { ApiError, apiGet, apiPost, rpc } from "@/lib/client/api";
 import { dateKey } from "@/lib/time";
 import { uuid } from "@/lib/rooms/layout";
 import { secretRoom } from "@/lib/rooms/templates";
-import { addReward, ERROR_VISIBLE_MS, pushToast, REWARD_VISIBLE_MS, TOAST_VISIBLE_MS, type Toast } from "@/lib/toasts";
+import { addReward, ERROR_VISIBLE_MS, isEmptyReward, pushToast, REWARD_VISIBLE_MS, TOAST_VISIBLE_MS, type RewardAdd, type Toast } from "@/lib/toasts";
 
 const LOCAL_KEY = "ihkw:world:v1";
 /** Last mode reported by the server, so a cloud app never falls back to the device copy when offline. */
@@ -44,8 +44,8 @@ export interface WorldState extends WorldSnapshot {
 
   boot: () => Promise<void>;
   toast: (t: Omit<Toast, "id">) => void;
-  /** Show earned XP/coins: merged into one toast that updates while visible. */
-  reward: (add: { xp?: number; coins?: number }) => void;
+  /** Show what was earned: merged into one toast that updates while visible. */
+  reward: (add: RewardAdd) => void;
   dismissToast: (id: string) => void;
   cue: (anim: CompanionAnim | null, say?: string | null) => void;
   setOverlay: (patch: Partial<WorldState["overlay"]>) => void;
@@ -192,7 +192,7 @@ export const useWorld = create<WorldState>()((set, get) => {
   const localGame = (action: GameAction): GameResult => {
     const s = get();
     const res = applyGameAction(s.game, action, {
-      now: new Date(), tz: s.prefs.timezone, rand: cryptoRand, robux: "demo", heartCap: DEFAULT_HEART_CAP,
+      now: new Date(), tz: s.prefs.timezone, rand: cryptoRand, heartCap: DEFAULT_HEART_CAP,
     });
     const notes = notificationsFromEffects(res.effects, s.prefs.lang).map<AppNotification>((n) => ({
       ...n, id: uuid(), readAt: null, createdAt: new Date().toISOString(),
@@ -252,7 +252,7 @@ export const useWorld = create<WorldState>()((set, get) => {
           set({ mode: "cloud", status: "error" });
           return;
         }
-        config = { mode: "local", pushConfigured: false, vapidPublicKey: null, robuxProgram: false, heartCap: DEFAULT_HEART_CAP, robuxWeeklyCap: 1 };
+        config = { mode: "local", pushConfigured: false, vapidPublicKey: null, heartCap: DEFAULT_HEART_CAP };
       }
       set({ config, mode: config.mode });
       if (config.mode === "local") {
@@ -291,7 +291,7 @@ export const useWorld = create<WorldState>()((set, get) => {
       retime(id, t.tone === "error" ? ERROR_VISIBLE_MS : TOAST_VISIBLE_MS);
     },
     reward(add) {
-      if (!(add.xp || add.coins)) return;
+      if (isEmptyReward(add)) return;
       const r = addReward(get().toasts, add, uuid());
       set({ toasts: r.toasts });
       // Each new reward restarts the short timer, so the toast stays while points keep coming in.

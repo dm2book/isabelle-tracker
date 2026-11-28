@@ -14,6 +14,7 @@ import { questName } from "@/lib/game/notify";
 import { isBirthday, activeSeasons } from "@/lib/seasons";
 import { COLLECTIBLE_MAP } from "@/lib/catalog/collectibles";
 import type { CalendarEvent, EventKind, MoodId } from "@/lib/types";
+import { nutritionNumbersAllowed } from "@/lib/wellness";
 
 const MOODS: { id: MoodId; emoji: string }[] = [
   { id: "happy", emoji: "😊" }, { id: "calm", emoji: "😌" }, { id: "excited", emoji: "🤩" },
@@ -34,7 +35,7 @@ function DayPanel({ day }: { day: string }) {
   const history = useMemo(() => allHistory.filter((h) => h.date === day), [allHistory, day]);
   const achievements = useWorld((s) => s.game.achievements);
   const birthday = useWorld((s) => s.profile.birthday);
-  const showCal = useWorld((s) => s.prefs.wellness.showCalories);
+  const showCal = useWorld((s) => nutritionNumbersAllowed(s.prefs));
   const saveDiary = useWorld((s) => s.saveDiary);
   const saveEvent = useWorld((s) => s.saveEvent);
   const deleteEvent = useWorld((s) => s.deleteEvent);

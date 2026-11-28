@@ -6,18 +6,15 @@ import {
   ACHIEVEMENTS, BOTTLE_CHANCE, EVENT_XP, EVENT_XP_DAILY_CAP, HEART_ODDS, QUEST_MAP,
   activeQuests, levelFromXp,
 } from "./rules";
-import { COLLECTIBLES, RARITY_WEIGHT, type CollectibleDef } from "../catalog/collectibles";
+import { COLLECTIBLES, COLLECTIBLE_MAP, GOLDEN_TREASURES, RARITY_WEIGHT, type CollectibleDef } from "../catalog/collectibles";
 import { SHOP, isUnlocked, priceOf } from "../catalog";
 
 export type Rand = () => number; // [0,1)
-
-export type RobuxStatus = "eligible" | "disabled" | "capped" | "demo";
 
 export interface EngineCtx {
   now: Date;
   tz: string;
   rand: Rand;
-  robux: RobuxStatus;
   heartCap: number;
 }
 
@@ -198,8 +195,10 @@ export function applyGameAction(state: GameState, action: GameAction, ctx: Engin
 
   switch (action.type) {
     case "visit": {
-      if (g.streak.last !== today) {
-        g.streak.count = g.streak.last === addDays(today, -1) ? g.streak.count + 1 : 1;
+      // "Days together": every new day counts once, and the count never goes back.
+      // Missing a day costs nothing (no streak that resets).
+      if (!g.streak.last || g.streak.last < today) {
+        g.streak.count += 1;
         g.streak.last = today;
         tx.achievements();
       }
@@ -328,14 +327,17 @@ export function applyGameAction(state: GameState, action: GameAction, ctx: Engin
 function popHeart(tx: Tx, variant: HeartVariant) {
   const g = tx.g;
   if (variant === "golden") {
+    // Something truly special, and only virtual: the next golden treasure she doesn't have yet
+    // (a random one once the set is complete), a message from Mimi, coins and XP. Never real money.
     g.stats.goldenHearts = (g.stats.goldenHearts ?? 0) + 1;
-    const c = COLLECTIBLES.find((x) => x.id === (tx.ctx.rand() < 0.5 ? "golden_heart" : "golden_crown"))!;
-    tx.collectible(c);
+    const missing = GOLDEN_TREASURES.find((id) => !(g.collectibles[id] ?? 0));
+    const id = missing ?? GOLDEN_TREASURES[Math.floor(tx.ctx.rand() * GOLDEN_TREASURES.length) % GOLDEN_TREASURES.length];
+    tx.collectible(COLLECTIBLE_MAP[id]);
     tx.coins(100);
     tx.xp(50);
-    const status = tx.ctx.robux === "eligible" ? "pending" : tx.ctx.robux;
-    tx.effects.push({ type: "golden", robux: status });
-    tx.log({ kind: "heart", label: `golden:${status}`, coins: 100, item: c.id });
+    const owned = GOLDEN_TREASURES.filter((t) => (g.collectibles[t] ?? 0) > 0).length;
+    tx.effects.push({ type: "golden", treasure: id, isNew: !!missing, owned, total: GOLDEN_TREASURES.length, message: Math.floor(tx.ctx.rand() * 1000) });
+    tx.log({ kind: "heart", label: "golden", coins: 100, item: id });
     return;
   }
   if (variant === "rainbow") {

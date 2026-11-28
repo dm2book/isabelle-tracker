@@ -6,22 +6,20 @@ import { Eye, EyeOff, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useWorld } from "@/store/world";
 import { useT } from "@/lib/i18n/use";
 import { apiPost, ApiError } from "@/lib/client/api";
-import { PageHeader, Section, Toggle } from "@/components/ui/bits";
+import { PageHeader, Section } from "@/components/ui/bits";
 import { BootScreen } from "@/components/shell/BootScreen";
 import { uuid } from "@/lib/rooms/layout";
 import { zonedToUtc } from "@/lib/time";
 import type { GiftAnimation, GiftKind, GiftSummary } from "@/lib/types";
 
-type Tab = "overview" | "rewards" | "gift" | "gifts" | "messages" | "invites" | "resets" | "settings" | "audit";
+type Tab = "overview" | "gift" | "gifts" | "messages" | "invites" | "resets" | "settings" | "audit";
 
 interface Overview {
   recipients: { id: string; email: string; displayName: string }[];
-  rewardEvents: { id: string; user_id: string; tier: string; status: string; created_at: string }[];
   gifts: { id: string; recipient_id: string; kind: GiftKind; title: string; animation: GiftAnimation; status: string; sent_at: string; opened_at: string | null; revealed_at: string | null }[];
   messages: { id: string; recipient_id: string; kind: "letter" | "bottle"; title: string; body: string; deliver_at: string; opened_at: string | null }[];
-  settings: { robuxEnabled: boolean; robuxWeeklyCap: number; heartDailyCap: number };
+  settings: { heartDailyCap: number };
   audit: { admin_email: string; action: string; target: string | null; created_at: string }[];
-  stats: { heartsThisWeek: number };
   encryptionReady: boolean;
   invitations: { id: string; email: string; expires_at: string; used_at: string | null; revoked_at: string | null; created_at: string }[];
   invitableEmails: string[];
@@ -170,17 +168,17 @@ function ResetsPanel({ data, onChange }: { data: Overview; onChange: () => void 
 const ANIMS: GiftAnimation[] = ["present", "hug", "hearts", "confetti", "rare"];
 const fmt = (iso: string | null) => (iso ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(iso)) : "—");
 
-function GiftForm({ data, preset, onSent }: { data: Overview; preset: { rewardEventId?: string; recipientId?: string } | null; onSent: () => void }) {
+function GiftForm({ data, onSent }: { data: Overview; onSent: () => void }) {
   const { t } = useT();
   const setOverlay = useWorld((s) => s.setOverlay);
   const toast = useWorld((s) => s.toast);
-  const [recipientId, setRecipientId] = useState(preset?.recipientId ?? data.recipients[0]?.id ?? "");
-  const [kind, setKind] = useState<GiftKind>(preset?.rewardEventId ? "robux" : "surprise");
+  const [recipientId, setRecipientId] = useState(data.recipients[0]?.id ?? "");
+  const [kind, setKind] = useState<GiftKind>("surprise");
   const [code, setCode] = useState("");
   const [showCode, setShowCode] = useState(false);
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [animation, setAnimation] = useState<GiftAnimation>(preset?.rewardEventId ? "rare" : "present");
+  const [animation, setAnimation] = useState<GiftAnimation>("present");
   const [key, setKey] = useState(() => uuid());
   const [busy, setBusy] = useState(false);
   const name = data.recipients.find((r) => r.id === recipientId)?.displayName ?? "Isabelle";
@@ -195,7 +193,7 @@ function GiftForm({ data, preset, onSent }: { data: Overview; preset: { rewardEv
     if (!confirm(t("admin.sendConfirm"))) return;
     setBusy(true);
     try {
-      await apiPost("/api/admin", { op: "gift.send", payload: { recipientId, kind, code: kind === "robux" ? code.trim() : undefined, title, message, animation, rewardEventId: preset?.rewardEventId ?? null, idempotencyKey: key } });
+      await apiPost("/api/admin", { op: "gift.send", payload: { recipientId, kind, code: kind === "robux" ? code.trim() : undefined, title, message, animation, idempotencyKey: key } });
       setCode("");
       setTitle("");
       setMessage("");
@@ -212,7 +210,6 @@ function GiftForm({ data, preset, onSent }: { data: Overview; preset: { rewardEv
   if (!data.recipients.length) return <p className="text-sm text-muted">{t("admin.noRecipients")}</p>;
   return (
     <div className="space-y-4">
-      {preset?.rewardEventId && <p className="chip">💛 {t("admin.linkReward")} · {preset.rewardEventId.slice(0, 8)}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block"><span className="label">{t("admin.recipient")}</span>
           <select className="field" value={recipientId} onChange={(e) => setRecipientId(e.target.value)}>{data.recipients.map((r) => <option key={r.id} value={r.id}>{r.displayName} ({r.email})</option>)}</select>
@@ -312,7 +309,6 @@ export default function AdminPage() {
   const toast = useWorld((s) => s.toast);
   const [tab, setTab] = useState<Tab>("overview");
   const [data, setData] = useState<Overview | null>(null);
-  const [preset, setPreset] = useState<{ rewardEventId?: string; recipientId?: string } | null>(null);
   const [settings, setSettings] = useState<Overview["settings"] | null>(null);
 
   const load = useCallback(async () => {
@@ -366,51 +362,27 @@ export default function AdminPage() {
       ) : (
         <>
           <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4" role="tablist">
-            {(["overview", "invites", "resets", "rewards", "gift", "gifts", "messages", "settings", "audit"] as Tab[]).map((x) => (
-              <button key={x} role="tab" aria-selected={tab === x} className={`btn btn-sm shrink-0 ${tab === x ? "btn-primary" : "btn-ghost"}`} onClick={() => { setTab(x); if (x !== "gift") setPreset(null); }}>{t(`admin.tabs.${x}`)}</button>
+            {(["overview", "invites", "resets", "gift", "gifts", "messages", "settings", "audit"] as Tab[]).map((x) => (
+              <button key={x} role="tab" aria-selected={tab === x} className={`btn btn-sm shrink-0 ${tab === x ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab(x)}>{t(`admin.tabs.${x}`)}</button>
             ))}
           </div>
 
           {tab === "overview" && (
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2">
               {[
-                ["💛", t("admin.pending"), data.rewardEvents.filter((r) => r.status === "pending").length],
                 ["🎁", t("admin.sent"), data.gifts.length],
                 ["🔓", t("admin.revealed"), data.gifts.filter((g) => g.status === "revealed").length],
-                ["💗", "Hearts / 7 j", data.stats.heartsThisWeek],
               ].map(([e, l, v]) => (
                 <div key={String(l)} className="card p-4"><p className="relative z-[1] text-sm font-bold text-muted">{e} {l}</p><p className="title relative z-[1] text-3xl">{v}</p></div>
               ))}
-              <div className="card p-4 sm:col-span-4"><p className="relative z-[1] text-sm">🔒 {t("admin.neverStored")} · {t("admin.robuxProgram")} : <b>{data.settings.robuxEnabled ? t("common.on") : t("common.off")}</b></p></div>
+              <div className="card p-4 sm:col-span-2"><p className="relative z-[1] text-sm">🔒 {t("admin.neverStored")}</p></div>
             </div>
           )}
 
           {tab === "invites" && <Section title={t("invites.title")}><InvitesPanel data={data} onChange={load} /></Section>}
           {tab === "resets" && <Section title={t("resets.title")}><ResetsPanel data={data} onChange={load} /></Section>}
 
-          {tab === "rewards" && (
-            <Section title={t("admin.events")}>
-              {data.rewardEvents.length === 0 ? <p className="text-sm text-muted">{t("admin.noPending")}</p> : (
-                <ul className="space-y-2">
-                  {data.rewardEvents.map((r) => (
-                    <li key={r.id} className="card-flat flex flex-wrap items-center gap-2 p-3">
-                      <span>💛</span><span className="font-bold">{nameOf(r.user_id)}</span>
-                      <span className="text-xs text-muted">{fmt(r.created_at)}</span>
-                      <span className="chip ml-auto">{r.status}</span>
-                      {r.status === "pending" && (
-                        <>
-                          <button className="btn btn-primary btn-sm" onClick={() => { setPreset({ rewardEventId: r.id, recipientId: r.user_id }); setTab("gift"); }}>{t("admin.fulfill")}</button>
-                          <button className="btn btn-ghost btn-sm" onClick={async () => { await apiPost("/api/admin", { op: "reward.dismiss", payload: { id: r.id } }); load(); }}>✕</button>
-                        </>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Section>
-          )}
-
-          {tab === "gift" && <Section title={t("admin.tabs.gift")}><GiftForm key={preset?.rewardEventId ?? "free"} data={data} preset={preset} onSent={() => { setPreset(null); load(); setTab("gifts"); }} /></Section>}
+          {tab === "gift" && <Section title={t("admin.tabs.gift")}><GiftForm data={data} onSent={() => { load(); setTab("gifts"); }} /></Section>}
 
           {tab === "gifts" && (
             <Section title={t("admin.tabs.gifts")}>
@@ -445,9 +417,7 @@ export default function AdminPage() {
 
           {tab === "settings" && settings && (
             <Section title={t("admin.tabs.settings")}>
-              <Toggle label={t("admin.robuxProgram")} hint={t("admin.robuxProgramHint")} checked={settings.robuxEnabled} onChange={(v) => setSettings({ ...settings, robuxEnabled: v })} />
-              <label className="mt-3 flex items-center gap-3"><span className="flex-1 text-sm font-bold">{t("admin.weeklyCap")}</span><input className="field w-24" type="number" min={0} max={7} value={settings.robuxWeeklyCap} onChange={(e) => setSettings({ ...settings, robuxWeeklyCap: Number(e.target.value) })} /></label>
-              <label className="mt-3 flex items-center gap-3"><span className="flex-1 text-sm font-bold">{t("admin.dailyHeartCap")}</span><input className="field w-24" type="number" min={1} max={60} value={settings.heartDailyCap} onChange={(e) => setSettings({ ...settings, heartDailyCap: Number(e.target.value) })} /></label>
+              <label className="flex items-center gap-3"><span className="flex-1 text-sm font-bold">{t("admin.dailyHeartCap")}</span><input className="field w-24" type="number" min={1} max={60} value={settings.heartDailyCap} onChange={(e) => setSettings({ ...settings, heartDailyCap: Number(e.target.value) })} /></label>
               <button className="btn btn-primary mt-4" onClick={async () => { try { await apiPost("/api/admin", { op: "settings.save", payload: settings }); toast({ text: t("admin.settingsSaved"), tone: "success" }); load(); } catch { toast({ text: "common.error", tone: "error" }); } }}>{t("common.save")}</button>
             </Section>
           )}

@@ -29,8 +29,6 @@ const messageSchema = z.object({
 });
 
 const settingsSchema = z.object({
-  robuxEnabled: z.boolean(),
-  robuxWeeklyCap: z.number().int().min(0).max(7),
   heartDailyCap: z.number().int().min(1).max(60),
 });
 
@@ -50,23 +48,20 @@ async function handle(s: Session, op: string, p: unknown, origin: string) {
   const db = serviceClient();
   switch (op) {
     case "overview": {
-      const [people, rewardEvents, gifts, messages, settings, auditLog, hearts] = await Promise.all([
+      // No play statistics here: Espace Ewan manages gifts and messages, it does not watch Isabelle play.
+      const [people, gifts, messages, settings, auditLog] = await Promise.all([
         recipients(),
-        db.from("reward_events").select("id, user_id, tier, status, created_at").eq("tier", "golden").order("created_at", { ascending: false }).limit(50),
         db.from("gift_deliveries").select("id, recipient_id, kind, title, animation, status, sent_at, opened_at, revealed_at, reward_event_id").order("sent_at", { ascending: false }).limit(50),
         db.from("scheduled_messages").select("id, recipient_id, kind, title, body, deliver_at, opened_at").order("deliver_at", { ascending: false }).limit(50),
         getAppSettings(),
         db.from("admin_audit").select("admin_email, action, target, created_at").order("created_at", { ascending: false }).limit(40),
-        db.from("reward_events").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 7 * 86400_000).toISOString()),
       ]);
       return {
         recipients: people,
-        rewardEvents: rewardEvents.data ?? [],
         gifts: gifts.data ?? [],
         messages: messages.data ?? [],
         settings,
         audit: auditLog.data ?? [],
-        stats: { heartsThisWeek: hearts.count ?? 0 },
         encryptionReady: env.rewardKey.length >= 32,
         invitations: await listInvitations(),
         invitableEmails: env.allowedEmails,
@@ -80,12 +75,6 @@ async function handle(s: Session, op: string, p: unknown, origin: string) {
       const gift = await deliverGift(s.user.id, g);
       await audit(s, `gift.send:${g.kind}`, gift.id);
       return { id: gift.id };
-    }
-    case "reward.dismiss": {
-      const { id } = z.object({ id: z.uuid() }).parse(p);
-      await db.from("reward_events").update({ status: "dismissed" }).eq("id", id).eq("status", "pending");
-      await audit(s, "reward.dismiss", id);
-      return {};
     }
     case "message.schedule": {
       const m = messageSchema.parse(p);
@@ -134,7 +123,7 @@ async function handle(s: Session, op: string, p: unknown, origin: string) {
     case "settings.save": {
       const st = settingsSchema.parse(p);
       await saveAppSettings(st);
-      await audit(s, `settings.save:robux=${st.robuxEnabled}:cap=${st.robuxWeeklyCap}:hearts=${st.heartDailyCap}`);
+      await audit(s, `settings.save:hearts=${st.heartDailyCap}`);
       return st;
     }
     default:

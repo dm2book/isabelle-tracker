@@ -1,5 +1,6 @@
 import type { GameEventType, GameState } from "../types";
 import { hashString, seeded, weekKey } from "../time";
+import { GOLDEN_TREASURES } from "../catalog/collectibles";
 
 // ---------- Levels ----------
 /** Total XP needed to reach level n (level 1 = 0 XP). */
@@ -101,6 +102,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "streak_7", emoji: "📅", coins: 100, xp: 100, test: (g) => g.streak.count >= 7 },
   { id: "collector", emoji: "🧸", coins: 100, xp: 100, test: (g) => Object.keys(g.collectibles).length >= 10 },
   { id: "golden_heart", emoji: "💛", coins: 100, xp: 100, test: (g) => (g.stats.goldenHearts ?? 0) >= 1 },
+  { id: "golden_collection", emoji: "🏆", coins: 200, xp: 200, test: (g) => GOLDEN_TREASURES.every((id) => (g.collectibles[id] ?? 0) > 0) },
   { id: "gift_opened", emoji: "💌", coins: 30, xp: 30, test: (g) => stat(g, "open_gift") >= 1 },
   { id: "photographer", emoji: "📸", coins: 50, xp: 50, test: (g) => stat(g, "photo_room") >= 3 },
   { id: "secret_room", emoji: "🌌", coins: 100, xp: 100, test: (g) => stat(g, "secret_found") >= 1 },
@@ -110,7 +112,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
 // ---------- Hearts & chances ----------
 export const HEART_ODDS = { golden: 0.01, rainbow: 0.06 } as const;
 export const DEFAULT_HEART_CAP = 20;
-export const DEFAULT_ROBUX_WEEKLY_CAP = 1;
 export const HEART_TICKET_TTL_MS = 5 * 60 * 1000;
 export const EVENT_XP_DAILY_CAP = 150;
 export const BOTTLE_CHANCE = 0.35;
