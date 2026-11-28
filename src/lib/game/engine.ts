@@ -3,7 +3,7 @@
 import type { Effect, GameEventType, GameResult, GameState, HeartVariant, RewardLog } from "../types";
 import { addDays, dateKey, weekKey } from "../time";
 import {
-  ACHIEVEMENTS, BOTTLE_CHANCE, EVENT_XP, EVENT_XP_DAILY_CAP, HEART_ODDS, QUEST_MAP,
+  ACHIEVEMENTS, BOTTLE_CHANCE, EVENT_XP, EVENT_XP_DAILY_CAP, HEART_ODDS, QUEST_MAP, WELCOME_GIFT,
   activeQuests, levelFromXp,
 } from "./rules";
 import { COLLECTIBLES, COLLECTIBLE_MAP, GOLDEN_TREASURES, RARITY_WEIGHT, type CollectibleDef } from "../catalog/collectibles";
@@ -24,6 +24,7 @@ export type GameAction =
   | { type: "claim"; questKey: string }
   | { type: "buy"; uid: string }
   | { type: "chest" }
+  | { type: "welcome" }
   | { type: "surprise" }
   | { type: "task"; taskId: string; done: boolean }
   | { type: "heart_spawn" }
@@ -238,6 +239,17 @@ export function applyGameAction(state: GameState, action: GameAction, ctx: Engin
       g.owned.push(action.uid);
       tx.effects.push({ type: "item", item: action.uid });
       tx.log({ kind: "purchase", label: action.uid, coins: -price, item: action.uid });
+      break;
+    }
+    case "welcome": {
+      // The welcome gift can be received only once, whatever happens (refresh, two tabs, replaying the welcome).
+      if (g.welcomeGift) throw new GameError("already_done");
+      g.welcomeGift = ctx.now.toISOString();
+      const items = WELCOME_GIFT.items.filter((uid) => !g.owned.includes(uid));
+      g.owned.push(...items);
+      tx.coins(WELCOME_GIFT.coins);
+      tx.effects.push({ type: "welcome_gift", items: [...WELCOME_GIFT.items], coins: WELCOME_GIFT.coins });
+      tx.log({ kind: "gift", label: "welcome", coins: WELCOME_GIFT.coins });
       break;
     }
     case "chest": {

@@ -99,6 +99,7 @@ export const gameActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("claim"), questKey: z.string().max(40) }),
   z.object({ type: z.literal("buy"), uid: z.string().max(60) }),
   z.object({ type: z.literal("chest") }),
+  z.object({ type: z.literal("welcome") }),
   z.object({ type: z.literal("surprise") }),
   z.object({ type: z.literal("task"), taskId: z.string().max(60), done: z.boolean() }),
   z.object({ type: z.literal("bottle_check") }),

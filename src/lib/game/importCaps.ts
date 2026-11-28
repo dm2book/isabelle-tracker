@@ -109,6 +109,9 @@ export function sanitizeDeviceGame(raw: unknown, today: string, nowIso: string, 
     g.streak = { last, count: last ? int(src.streak.count, 0, days) : 0 };
   }
 
+  // Welcome gift: keep the date it was received, so it can never be received a second time after an import.
+  if (typeof src.welcomeGift === "string" && /^\d{4}-\d{2}-\d{2}T/.test(src.welcomeGift)) g.welcomeGift = src.welcomeGift.slice(0, 40);
+
   // Quests: only the ones active right now, progress within their target
   if (isObj(src.quests)) {
     for (const { def, key } of activeQuests(today)) {
@@ -189,6 +192,8 @@ export function mergeGames(cloud: GameState, dev: GameState): GameState {
     out.quests[k] = { progress: Math.max(cur?.progress ?? 0, q.progress), claimed: !!(cur?.claimed || q.claimed) };
   }
   if (dev.streak.count > out.streak.count) out.streak = dev.streak;
+  out.welcomeGift = cloud.welcomeGift ?? dev.welcomeGift;
+  if (!out.welcomeGift) delete out.welcomeGift;
   if (dev.daily.date === out.daily.date) {
     const a = out.daily;
     const b = dev.daily;

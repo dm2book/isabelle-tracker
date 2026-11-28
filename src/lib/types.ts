@@ -103,6 +103,15 @@ export interface RoomPreset {
 
 export type AgeGroup = "under15" | "15to17" | "adult";
 
+export interface ComfortPrefs {
+  /** Nothing about food or drinks: the food and water journals are hidden and Mimi never eats or drinks. */
+  noFood: boolean;
+  /** Fewer pop-ups and numbers: no reward pop-ups or level cards (everything is still saved). */
+  quiet: boolean;
+  /** Slightly larger, very readable text. */
+  readable: boolean;
+}
+
 export interface Preferences {
   lang: Lang;
   mode: ColorMode;
@@ -126,7 +135,11 @@ export interface Preferences {
     wellnessOnHome: boolean;
     /** The age group Isabelle enters herself. Unknown counts as under 18. */
     ageGroup: AgeGroup | null;
+    /** When she accepted the privacy notice, which version, and whether a parent agreed with her (under 15). */
+    consent: { version: string; at: string; withParent: boolean } | null;
   };
+  /** "Mon confort": what Isabelle chooses to see, or not. Only she can see or change it. */
+  comfort: ComfortPrefs;
   roomPresets: RoomPreset[];
   favoriteItems: string[];
   tasks: PersonalTask[];
@@ -348,6 +361,8 @@ export interface GameState {
   };
   /** Days together: the number of different days with a visit. Only ever goes up. */
   streak: { last: string; count: number };
+  /** When the welcome gift was received (it can only be received once). */
+  welcomeGift?: string;
   recentHearts: string[];
   history: RewardLog[];
 }
@@ -371,7 +386,8 @@ export type Effect =
   | { type: "achievement"; id: string }
   | { type: "message"; key: string; params?: Record<string, string | number> }
   /** A golden heart: a golden treasure (new ones first), a message from Mimi. Never real money. */
-  | { type: "golden"; treasure: string; isNew: boolean; owned: number; total: number; message: number };
+  | { type: "golden"; treasure: string; isNew: boolean; owned: number; total: number; message: number }
+  | { type: "welcome_gift"; items: string[]; coins: number };
 
 export interface GameResult {
   game: GameState;

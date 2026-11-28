@@ -13,6 +13,7 @@ import { timeKey, weekDays } from "@/lib/time";
 import { uuid } from "@/lib/rooms/layout";
 import { play } from "@/lib/sound";
 import type { WaterEntry } from "@/lib/types";
+import { applyComfort } from "@/lib/comfort";
 
 function Bottle({ pct }: { pct: number }) {
   const reduce = useReducedMotion();
@@ -86,7 +87,7 @@ export default function WaterPage() {
     return (
       <div>
         <PageHeader title={t("water.title")} emoji="💧" />
-        <div className="card"><Empty emoji="💧" text={t("water.hidden")} action={<button className="btn btn-primary" onClick={() => updatePrefs((p) => ({ ...p, wellness: { ...p.wellness, waterEnabled: true } }))}>{t("water.enable")}</button>} /></div>
+        <div className="card"><Empty emoji="💧" text={t("water.hidden")} action={<button className="btn btn-primary" onClick={() => updatePrefs((p) => applyComfort(p, { water: true }))}>{t("water.enable")}</button>} /></div>
       </div>
     );
   }

@@ -53,6 +53,8 @@ function useEffectsProcessor() {
     const st = useWorld.getState();
     const effects: Effect[] = st.consumeEffects();
     const lang = st.prefs.lang;
+    // "Mon confort" → fewer numbers and pop-ups: nothing is announced, everything is still saved.
+    const quiet = st.prefs.comfort.quiet;
     let coins = 0;
     let xp = 0;
     let special = false;
@@ -61,6 +63,7 @@ function useEffectsProcessor() {
       if (e.type === "coins") coins += e.amount;
       else if (e.type === "xp") xp += e.amount;
       else if (e.type === "level") {
+        if (quiet) continue;
         st.setOverlay({ levelUp: e.level });
         play("levelup");
       } else if (e.type === "collectible") {
@@ -83,7 +86,7 @@ function useEffectsProcessor() {
         st.cue("celebrate", msgs[i % msgs.length]);
       }
     }
-    if (coins || xp || items.length) {
+    if (!quiet && (coins || xp || items.length)) {
       // One reward toast: everything earned in quick succession is summed and listed together
       // (display only — the game state already holds what was really earned).
       st.reward({ xp, coins, items });

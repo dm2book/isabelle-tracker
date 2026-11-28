@@ -109,6 +109,13 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "stylist", emoji: "👗", coins: 50, xp: 50, test: (g) => stat(g, "customize_companion") >= 5 },
 ];
 
+// ---------- Welcome gift (once, when the world is opened for the first time) ----------
+export const WELCOME_GIFT = {
+  coins: 150,
+  /** A music box and a star curtain for her rooms, and a soft scarf for Mimi. */
+  items: ["item:music_box", "item:star_lights", "wear:scarf"],
+} as const;
+
 // ---------- Hearts & chances ----------
 export const HEART_ODDS = { golden: 0.01, rainbow: 0.06 } as const;
 export const DEFAULT_HEART_CAP = 20;

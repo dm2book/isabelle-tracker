@@ -15,6 +15,10 @@ import { BOW_COLORS } from "@/lib/catalog/wardrobe";
 import { LANGS } from "@/lib/i18n";
 import { play } from "@/lib/sound";
 import { ImportPanel } from "@/components/shell/ImportPanel";
+import { Sheet } from "@/components/ui/Sheet";
+import { AgePicker, ComfortToggles, InstallSteps, PRIVACY_VERSION, useNeedsInstallHelp } from "@/components/welcome/pieces";
+import { GiftReveal, WelcomeGift, WelcomeLetter } from "@/components/welcome/Scenes";
+import { PRIVACY_EN, PRIVACY_FR } from "@/lib/privacyText";
 import { hasMeaningfulWorld, readDeviceWorld } from "@/lib/client/importer";
 
 function FloatingDecor() {
@@ -29,22 +33,33 @@ function FloatingDecor() {
   );
 }
 
-function Onboarding() {
-  const { t, tl } = useT();
+function Onboarding({ onFinished }: { onFinished: () => void }) {
+  const { t, tl, lang } = useT();
   const profile = useWorld((s) => s.profile);
   const prefs = useWorld((s) => s.prefs);
   const updateProfile = useWorld((s) => s.updateProfile);
   const updatePrefs = useWorld((s) => s.updatePrefs);
-  const router = useRouter();
   const [step, setStep] = useState(0);
   const [name, setName] = useState(profile.displayName);
   const [world, setWorld] = useState(profile.worldName);
   const [cname, setCname] = useState(prefs.companion.name);
+  const [agreed, setAgreed] = useState(!!prefs.privacy.consent);
+  const [details, setDetails] = useState(false);
+  const under15 = prefs.privacy.ageGroup === "under15";
+  const PRIVACY_STEP = 2;
 
   const finish = () => {
-    updateProfile({ displayName: name.trim() || "Isabelle", worldName: world.trim() || tl("onboarding.suggestions")[0], onboarded: true });
+    // Not "onboarded" yet: Ewan's letter and the welcome gift come first (see the stages below).
+    updateProfile({ displayName: name.trim() || "Isabelle", worldName: world.trim() || tl("onboarding.suggestions")[0] });
     play("sparkle");
-    router.push("/home");
+    onFinished();
+  };
+  const next = () => {
+    if (step === PRIVACY_STEP) {
+      if (!agreed) return;
+      updatePrefs((p) => ({ ...p, privacy: { ...p.privacy, consent: { version: PRIVACY_VERSION, at: new Date().toISOString(), withParent: p.privacy.ageGroup === "under15" } } }));
+    }
+    setStep(step + 1);
   };
 
   const steps = [
@@ -59,6 +74,35 @@ function Onboarding() {
       <h2 className="title text-2xl">{t("onboarding.step1")}</h2>
       <p className="text-muted">{t("onboarding.step1Hint")}</p>
       <input className="field text-lg" value={name} onChange={(e) => setName(e.target.value)} aria-label={t("onboarding.yourName")} maxLength={40} data-autofocus />
+    </div>,
+    <div key="age" className="space-y-4">
+      <h2 className="title text-2xl">{t("onboarding.ageTitle")}</h2>
+      <p className="text-muted">{t("onboarding.ageHint")}</p>
+      <AgePicker />
+    </div>,
+    <div key="privacy" className="space-y-4">
+      <h2 className="title text-2xl">🔒 {t("onboarding.privacyTitle")}</h2>
+      <ul className="space-y-2">
+        {tl("onboarding.privacyPoints").map((p) => <li key={p} className="flex gap-2"><span aria-hidden>💗</span><span>{p}</span></li>)}
+      </ul>
+      <button type="button" className="text-sm font-bold underline" onClick={() => setDetails(true)}>{t("onboarding.privacyRead")}</button>
+      {under15 && <p className="card-flat p-3 text-sm font-bold">👪 {t("onboarding.privacyParentHint")}</p>}
+      <label className="card-flat flex cursor-pointer items-center gap-3 p-3 font-bold">
+        <input type="checkbox" className="h-6 w-6 shrink-0 accent-[var(--c-primary)]" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+        {under15 ? t("onboarding.privacyAgreeParent") : t("onboarding.privacyAgree")}
+      </label>
+      <Sheet open={details} onClose={() => setDetails(false)} title={`🔒 ${t("privacy.title")}`}>
+        <div className="space-y-3">
+          {(lang === "fr" ? PRIVACY_FR : PRIVACY_EN).map(([h, b]) => (
+            <section key={h}><h3 className="title">{h}</h3><p className="text-sm leading-relaxed">{b}</p></section>
+          ))}
+        </div>
+      </Sheet>
+    </div>,
+    <div key="comfort" className="space-y-3">
+      <h2 className="title text-2xl">🌷 {t("comfort.title")}</h2>
+      <p className="text-muted">{t("comfort.subtitle")}</p>
+      <ComfortToggles />
     </div>,
     <div key="1" className="space-y-4">
       <h2 className="title text-2xl">{t("onboarding.step2")}</h2>
@@ -98,7 +142,7 @@ function Onboarding() {
   ];
 
   return (
-    <div className="card w-full max-w-md p-6">
+    <div className="card w-full max-w-md overflow-hidden p-6">
       <div className="relative z-[1]">
         <div className="mb-4 flex gap-1.5" aria-hidden>
           {steps.map((_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-surface2"}`} />)}
@@ -111,11 +155,12 @@ function Onboarding() {
         <div className="mt-6 flex gap-2">
           {step > 0 && <button className="btn btn-ghost" onClick={() => setStep(step - 1)}>{t("common.back")}</button>}
           {step < steps.length - 1 ? (
-            <button className="btn btn-primary ml-auto" onClick={() => setStep(step + 1)}>{t("common.next")}</button>
+            <button className="btn btn-primary ml-auto" onClick={next} disabled={step === PRIVACY_STEP && !agreed}>{t("common.next")}</button>
           ) : (
-            <button className="btn btn-primary ml-auto" onClick={finish}>{t("onboarding.finish", { world: world || "✨" })}</button>
+            <button className="btn btn-primary ml-auto" onClick={finish}>{t("intro.continue")}</button>
           )}
         </div>
+        {step === PRIVACY_STEP && !agreed && <p className="mt-2 text-right text-sm text-muted">{t("onboarding.privacyNeeded")}</p>}
       </div>
     </div>
   );
@@ -135,6 +180,16 @@ export default function Welcome() {
   // (This page only renders after boot, in the browser, so reading the device copy here is safe.)
   const deviceWorld = useMemo(() => mode === "cloud" && hasMeaningfulWorld(readDeviceWorld()), [mode]);
   const [freshStart, setFreshStart] = useState(false);
+  // First visit: a gift opens, then the short setup, Ewan's letter, the welcome gift and (on an iPhone
+  // that hasn't added the app yet) how to put it on the Home Screen. "onboarded" is set at the very end.
+  const [stage, setStage] = useState<"gift" | "setup" | "letter" | "present" | "install">("gift");
+  const updateProfile = useWorld((s) => s.updateProfile);
+  const needsInstall = useNeedsInstallHelp();
+  const enter = () => {
+    updateProfile({ onboarded: true });
+    play("sparkle");
+    router.push("/home");
+  };
   useEffect(() => {
     if (status === "auth") router.replace("/login");
   }, [status, router]);
@@ -144,7 +199,7 @@ export default function Welcome() {
   const offerImport = mode === "cloud" && !profile.onboarded && !freshStart && deviceWorld;
 
   return (
-    <Sky period={period} className="relative flex min-h-dvh flex-col items-center justify-center px-5 py-10">
+    <Sky period={period} className="relative flex min-h-dvh flex-col items-center justify-center overflow-x-hidden px-5 py-10">
       <FloatingDecor />
       {offerImport ? (
         <div className="relative z-[1] flex w-full max-w-md flex-col items-center gap-4">
@@ -159,11 +214,29 @@ export default function Welcome() {
           </div>
         </div>
       ) : !profile.onboarded ? (
-        <div className="relative z-[1] flex w-full flex-col items-center gap-4">
-          <Companion look={look} anim="wave" animKey={1} size={140} />
-          <h1 className="logo-type on-sky text-center text-3xl">{t("app.name")}</h1>
-          <Onboarding />
-        </div>
+        stage === "gift" ? (
+          <GiftReveal onDone={() => setStage("setup")} />
+        ) : stage === "setup" ? (
+          <div className="relative z-[1] flex w-full flex-col items-center gap-4">
+            <Companion look={look} anim="wave" animKey={1} size={120} />
+            <Onboarding onFinished={() => setStage("letter")} />
+          </div>
+        ) : stage === "letter" ? (
+          <WelcomeLetter onDone={() => setStage("present")} doneLabel={`🎁 ${t("intro.continue")}`} />
+        ) : stage === "present" ? (
+          <WelcomeGift onDone={() => (needsInstall ? setStage("install") : enter())} doneLabel={`✨ ${t("onboarding.finish", { world: profile.worldName })}`} />
+        ) : (
+          <div className="card relative z-[1] w-full max-w-md p-6">
+            <div className="relative z-[1] space-y-4">
+              <h2 className="title text-2xl">📱 {t("intro.installTitle")}</h2>
+              <InstallSteps />
+              <div className="flex gap-2">
+                <button className="btn btn-ghost" onClick={enter}>{t("intro.installLater")}</button>
+                <button className="btn btn-primary ml-auto" onClick={enter}>{t("intro.installDone")}</button>
+              </div>
+            </div>
+          </div>
+        )
       ) : (
         <div className="relative z-[1] flex flex-col items-center text-center">
           <motion.div initial={{ scale: 0.6, opacity: 0, y: 40 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 120, damping: 12, delay: 0.2 }} className="relative">

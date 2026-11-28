@@ -1,0 +1,23 @@
+// The privacy notice, in French and English. Shown on /privacy and inside the welcome flow.
+export const PRIVACY_FR: [string, string][] = [
+  ["Qui est responsable ?", "Ce monde est un cadeau personnel préparé par Ewan pour Isabelle. Ewan est responsable des données au sens du RGPD. Il n’y a ni publicité, ni achat, ni revente, ni partage avec d’autres personnes."],
+  ["Quelles données ?", "Ton prénom, le nom de ton monde, ta tranche d’âge (si tu la donnes), tes réglages, thèmes et choix de confort, tes pièces, ton journal et ton humeur, ton album, ta progression de jeu, tes notifications et, si tu les actives, l’adresse technique de notifications de ton appareil."],
+  ["Ton âge", "Tu choisis toi-même une tranche d’âge, ou tu ne dis rien. Elle sert seulement à adapter ton monde : par exemple, les calories ne sont jamais proposées avant 18 ans. En France, avant 15 ans, un parent doit être d’accord avec toi pour ce genre d’application."],
+  ["Données de santé", "Le journal repas et le suivi de l’eau sont facultatifs : c’est toi qui les actives. Ce sont des données sensibles : elles ne sont visibles que par toi, ne sont jamais envoyées dans une notification et ne donnent jamais de points ni de récompenses."],
+  ["Où sont-elles ?", "En mode appareil : uniquement dans ton navigateur. En mode en ligne : dans une base de données Supabase protégée par une sécurité par ligne : ton compte est le seul à pouvoir lire tes données dans l’app. Espace Ewan ne montre jamais ton journal, tes repas, tes photos ni tes souvenirs. En tant que responsable technique, Ewan pourrait en théorie ouvrir la base de données elle-même ; il s’engage à ne pas le faire."],
+  ["Recherche d’aliments", "Si tu utilises la recherche, seuls les mots tapés sont envoyés à Open Food Facts (base libre). Aucune donnée personnelle n’est transmise."],
+  ["Cadeaux et cœurs d’or", "Les cœurs d’or donnent seulement des trésors virtuels, jamais d’argent réel. Les codes Robux qu’Ewan peut t’offrir en cadeau personnel sont chiffrés (AES-256-GCM) sur le serveur et ne sont jamais stockés en clair, ni dans ton navigateur, ni dans les journaux."],
+  ["Tes droits", "Tu peux à tout moment changer tes choix dans « Mon confort », exporter toutes tes données (Réglages → Exporter) ou tout supprimer définitivement (Réglages → Supprimer). Tu peux aussi demander à Ewan l’accès, la rectification ou la suppression, et contacter la CNIL si besoin."],
+  ["Conservation", "Tes données restent tant que ton monde existe. La suppression de ton compte efface tout (suppression en cascade)."],
+];
+export const PRIVACY_EN: [string, string][] = [
+  ["Who is responsible?", "This world is a personal gift prepared by Ewan for Isabelle. Ewan is the data controller under GDPR. No ads, no purchases, no selling, no sharing with anyone else."],
+  ["What data?", "Your first name, world name, age group (if you give it), settings, themes and comfort choices, rooms, diary and mood, scrapbook, game progress, notifications and, if you turn them on, your device's technical notification address."],
+  ["Your age", "You choose an age group yourself, or say nothing. It only helps your world fit you: for example, calories are never offered before 18. In France, under 15, a parent has to agree with you for this kind of app."],
+  ["Health data", "The meal journal and water tracker are optional: you turn them on yourself. They are sensitive data: only you can see them, they are never sent in a notification and never give points or rewards."],
+  ["Where is it stored?", "In device mode: only in your browser. Online: in a Supabase database protected by row level security, so only your account can read your data in the app. Espace Ewan never shows your diary, meals, photos or memories. As the technical owner, Ewan could in theory open the database itself; he promises not to."],
+  ["Food search", "If you use food search, only the words you type are sent to Open Food Facts (open database). No personal data is sent."],
+  ["Gifts and golden hearts", "Golden hearts only give virtual treasures, never real money. Robux codes Ewan may give you as a personal gift are encrypted (AES-256-GCM) on the server and never stored in plain text, in your browser, or in logs."],
+  ["Your rights", "At any time you can change your choices in “My comfort”, export all your data (Settings → Export) or delete everything permanently (Settings → Delete). You can also ask Ewan for access, correction or deletion, and contact the CNIL if needed."],
+  ["Retention", "Your data stays as long as your world exists. Deleting your account erases everything (cascade deletion)."],
+];

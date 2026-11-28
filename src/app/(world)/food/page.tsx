@@ -14,6 +14,7 @@ import { uuid } from "@/lib/rooms/layout";
 import { play } from "@/lib/sound";
 import { canChooseNutritionNumbers, nutritionNumbersAllowed } from "@/lib/wellness";
 import type { FoodEntry, MealType } from "@/lib/types";
+import { applyComfort } from "@/lib/comfort";
 
 const MEALS: { id: MealType; emoji: string }[] = [
   { id: "breakfast", emoji: "🥐" },
@@ -207,7 +208,7 @@ export default function FoodPage() {
     return (
       <div>
         <PageHeader title={t("food.title")} emoji="🍓" />
-        <div className="card"><Empty emoji="🍓" text={t("food.hidden")} action={<button className="btn btn-primary" onClick={() => updatePrefs((p) => ({ ...p, wellness: { ...p.wellness, foodEnabled: true } }))}>{t("food.enable")}</button>} /></div>
+        <div className="card"><Empty emoji="🍓" text={t("food.hidden")} action={<button className="btn btn-primary" onClick={() => updatePrefs((p) => applyComfort(p, { food: true }))}>{t("food.enable")}</button>} /></div>
       </div>
     );
   }

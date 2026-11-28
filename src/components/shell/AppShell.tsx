@@ -8,7 +8,7 @@ import { Bell, Heart, Menu } from "lucide-react";
 import { useWorld } from "@/store/world";
 import { useUi } from "@/store/ui";
 import { useT } from "@/lib/i18n/use";
-import { NAV, BOTTOM, GROUPS, ADMIN_ITEM, type NavItem } from "./nav";
+import { NAV, BOTTOM, GROUPS, ADMIN_ITEM, navVisible, type NavItem } from "./nav";
 import { Sheet } from "@/components/ui/Sheet";
 import { FloatingHearts } from "@/components/effects/FloatingHearts";
 import { SeasonalEffects } from "@/components/effects/SeasonalEffects";
@@ -78,6 +78,7 @@ function Sidebar() {
   const { t } = useT();
   const path = usePathname();
   const isAdmin = useWorld((s) => s.isAdmin);
+  const noFood = useWorld((s) => s.prefs.comfort.noFood);
   const look = useWorld((s) => s.profile.displayName);
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-1 overflow-y-auto px-4 py-6 lg:flex">
@@ -88,7 +89,7 @@ function Sidebar() {
       {GROUPS.map((g) => (
         <div key={g.id} className="mb-2">
           <p className="px-3 pt-2 pb-1 text-xs font-bold text-muted">{t(g.label)}</p>
-          {[...NAV.filter((n) => n.group === g.id), ...(g.id === "system" && isAdmin ? [ADMIN_ITEM] : [])].map((item) => {
+          {[...NAV.filter((n) => n.group === g.id && navVisible(n, { noFood })), ...(g.id === "system" && isAdmin ? [ADMIN_ITEM] : [])].map((item) => {
             const active = isActive(path, item.href);
             return (
               <Link
@@ -155,6 +156,7 @@ function MoreSheet() {
   const open = useUi((s) => s.moreOpen);
   const setOpen = useUi((s) => s.setMoreOpen);
   const isAdmin = useWorld((s) => s.isAdmin);
+  const noFood = useWorld((s) => s.prefs.comfort.noFood);
   const path = usePathname();
   useEffect(() => setOpen(false), [path, setOpen]);
   return (
@@ -163,7 +165,7 @@ function MoreSheet() {
         <div key={g.id} className="mb-4">
           <p className="mb-2 text-sm font-bold text-muted">{t(g.label)}</p>
           <div className="grid grid-cols-3 gap-2">
-            {[...NAV.filter((n) => n.group === g.id), ...(g.id === "system" && isAdmin ? [ADMIN_ITEM] : [])].map((item) => (
+            {[...NAV.filter((n) => n.group === g.id && navVisible(n, { noFood })), ...(g.id === "system" && isAdmin ? [ADMIN_ITEM] : [])].map((item) => (
               <Link key={item.id} href={item.href} className="card-flat flex flex-col items-center gap-1 p-3 text-center text-sm font-bold">
                 <span className="text-3xl" aria-hidden>{item.emoji}</span>
                 {t(item.label)}

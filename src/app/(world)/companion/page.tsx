@@ -19,6 +19,7 @@ const BOWS: BowId[] = ["classic", "big", "flower", "heart", "star", "crown", "no
 
 export default function CompanionPage() {
   const { t, td, lang } = useT();
+  const noFood = useWorld((s) => s.prefs.comfort.noFood);
   const look = useWorld((s) => s.prefs.companion);
   const owned = useWorld((s) => s.game.owned);
   const tz = useWorld((s) => s.prefs.timezone);
@@ -88,7 +89,7 @@ export default function CompanionPage() {
           </div>
           <Section title={t("companion.animations")}>
             <div className="flex flex-wrap gap-1.5">
-              {ANIMS.map((a) => <button key={a} className="btn btn-soft btn-sm" onClick={() => play(a)}>{td(`companion.anim.${a}`)}</button>)}
+              {ANIMS.filter((a) => !(noFood && (a === "eat" || a === "drink"))).map((a) => <button key={a} className="btn btn-soft btn-sm" onClick={() => play(a)}>{td(`companion.anim.${a}`)}</button>)}
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {MOODS.map((m) => (

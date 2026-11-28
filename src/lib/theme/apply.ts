@@ -50,6 +50,7 @@ export function themeVars(prefs: Preferences, systemDark: boolean, override?: Th
     "data-pattern": prefs.ui.pattern,
     "data-anim": prefs.ui.animations,
     "data-icons": prefs.ui.iconStyle,
+    "data-readable": prefs.comfort?.readable ? "on" : "off",
   };
   return { vars, attrs, dark, tokens };
 }

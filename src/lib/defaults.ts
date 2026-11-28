@@ -56,7 +56,8 @@ export function defaultPrefs(lang: Lang = "fr"): Preferences {
       glassSizes: [150, 250, 330, 500],
     },
     // Food and water stay off Home, so nobody looking at the screen sees them, unless Isabelle chooses otherwise.
-    privacy: { wellnessOnHome: false, ageGroup: null },
+    privacy: { wellnessOnHome: false, ageGroup: null, consent: null },
+    comfort: { noFood: false, quiet: false, readable: false },
     roomPresets: [],
     favoriteItems: [],
     tasks: [],
@@ -108,6 +109,7 @@ export function mergePrefs(p: Partial<Preferences> | null | undefined): Preferen
     companion: p.companion ? { ...d.companion, ...LEGACY_COMPANION, ...p.companion } : d.companion,
     wellness: { ...d.wellness, ...(p.wellness ?? {}) },
     privacy: { ...d.privacy, ...(p.privacy ?? {}) },
+    comfort: { ...d.comfort, ...(p.comfort ?? {}) },
     customThemes: p.customThemes ?? [],
     palettes: p.palettes ?? d.palettes,
     roomPresets: p.roomPresets ?? [],
