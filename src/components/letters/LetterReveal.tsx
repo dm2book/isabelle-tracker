@@ -5,6 +5,7 @@
 // straight on the paper. Also used by Espace Ewan to preview a letter exactly as Isabelle sees it.
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useWorld } from "@/store/world";
 import { useT } from "@/lib/i18n/use";
 import { translate } from "@/lib/i18n";
@@ -94,7 +95,8 @@ export function LetterReveal({ letter, onClose, preview = false, lang: langOverr
   const signer = signerOf(live);
   const from = signer === "ewan" ? "Ewan" : signer === "mimi" ? mimi : tr("letters.yourWorld");
 
-  return (
+  // Always on top of the whole page, wherever it is opened from (a card can trap a fixed layer).
+  return createPortal(
     <motion.div
       className="fixed inset-0 z-[90] overflow-y-auto overflow-x-hidden px-4 py-[max(1.5rem,env(safe-area-inset-top))]"
       style={{ background: "radial-gradient(circle at 50% 35%, #FFF4F9ee, #F6D7EAee 45%, #3a1f45cc)" }}
@@ -174,7 +176,8 @@ export function LetterReveal({ letter, onClose, preview = false, lang: langOverr
           )}
         </AnimatePresence>
       </div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
 
