@@ -11,7 +11,9 @@ import { compressImage } from "@/lib/rooms/photo";
 import { uuid } from "@/lib/rooms/layout";
 import { dateKey } from "@/lib/time";
 import { ACHIEVEMENTS } from "@/lib/game/rules";
-import type { ScrapEntry, ScrapKind } from "@/lib/types";
+import type { Letter, ScrapEntry, ScrapKind } from "@/lib/types";
+import { letterText, signerOf } from "@/lib/letters/plan";
+import { ENVELOPES } from "@/components/letters/Envelope";
 
 const COLORS = ["#FFD1E2", "#E8DEFF", "#DCEFFF", "#FFF4D6", "#D9F5E1", "#FFE3D1"];
 const EMOJIS = ["💗", "🌸", "⭐", "🎀", "☕", "🌙", "🍓", "🎉", "🐱", "🌈"];
@@ -103,10 +105,36 @@ function Polaroid({ e, i }: { e: ScrapEntry; i: number }) {
   );
 }
 
+/** A letter she chose to keep: shown like a little folded letter, opens the full letter. */
+function KeptLetter({ l, i }: { l: Letter; i: number }) {
+  const { t, lang } = useT();
+  const tz = useWorld((s) => s.prefs.timezone);
+  const mimi = useWorld((s) => s.prefs.companion.name) || "Mimi";
+  const setOverlay = useWorld((s) => s.setOverlay);
+  const text = letterText(l, lang);
+  const signer = signerOf(l);
+  const look = ENVELOPES[l.envelope ?? "rose"] ?? ENVELOPES.rose;
+  const rot = [1.5, -2, 1, -1.5][i % 4];
+  return (
+    <button
+      onClick={() => setOverlay({ letter: l.id })}
+      className="mb-4 block w-full break-inside-avoid rounded-2xl border-2 p-3 text-left text-[#4A2340] shadow-[0_8px_20px_-12px_rgba(90,33,73,0.45)]"
+      style={{ background: "repeating-linear-gradient(180deg, #FFFCF6 0 23px, #F6E9DC 23px 24px)", borderColor: look.pocketEdge, transform: `rotate(${rot}deg)` }}
+    >
+      <span className="block text-xs font-bold" style={{ color: look.sealDark }}>💌 {signer === "ewan" ? "Ewan" : signer === "mimi" ? mimi : t("letters.yourWorld")}</span>
+      <span className="title mt-1 block">{text.title || t("letters.letter")}</span>
+      <span className="mt-1 line-clamp-3 block text-sm" style={{ fontFamily: "var(--font-patrick), var(--app-font)" }}>{text.body}</span>
+      <span className="mt-2 block text-xs font-bold text-[#87506F]">{formatDay(dateKey(new Date(l.deliverAt), tz), lang, { day: "numeric", month: "long", year: "numeric" })}</span>
+    </button>
+  );
+}
+
 export default function ScrapbookPage() {
   const { t, td } = useT();
   const scrapbook = useWorld((s) => s.scrapbook);
   const achievements = useWorld((s) => s.game.achievements);
+  const letters = useWorld((s) => s.letters);
+  const kept = letters.filter((l) => l.savedAt).sort((a, b) => ((a.savedAt ?? "") < (b.savedAt ?? "") ? 1 : -1));
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const list = scrapbook.filter((e) => filter === "all" || e.kind === filter || (filter === "photo" && e.kind === "room"));
@@ -127,6 +155,15 @@ export default function ScrapbookPage() {
         <div className="columns-2 gap-4 pt-2 md:columns-3">
           {list.map((e, i) => <Polaroid key={e.id} e={e} i={i} />)}
         </div>
+      )}
+      {(filter === "all" || filter === "message") && (
+        <Section title={`💌 ${t("letters.keptTitle")}`}>
+          {kept.length === 0 ? (
+            <p className="text-sm text-muted">{t("letters.keptEmpty")}</p>
+          ) : (
+            <div className="columns-2 gap-4 pt-1 md:columns-3">{kept.map((l, i) => <KeptLetter key={l.id} l={l} i={i} />)}</div>
+          )}
+        </Section>
       )}
       <Section title={`🏆 ${t("scrapbook.kinds.achievement")}`}>
         {Object.keys(achievements).length === 0 ? (

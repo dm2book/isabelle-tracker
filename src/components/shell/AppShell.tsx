@@ -13,6 +13,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { FloatingHearts } from "@/components/effects/FloatingHearts";
 import { SeasonalEffects } from "@/components/effects/SeasonalEffects";
 import { GiftWatcher } from "./GiftWatcher";
+import { MimiCourier } from "@/components/letters/MimiCourier";
 import { Reminders } from "./Reminders";
 import { BootScreen } from "./BootScreen";
 import { ImportBanner } from "./ImportPanel";
@@ -204,6 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <MoreSheet />
       {!editing && <FloatingHearts />}
       <GiftWatcher />
+      {!editing && <MimiCourier />}
       <Reminders />
     </div>
   );

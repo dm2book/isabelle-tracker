@@ -72,6 +72,12 @@ export async function GET() {
     const fileOf = (t: string) => (t === "password_resets" ? "0004" : t === "invitations" || t === "account_imports" ? "0003" : "0001");
     const files = [...new Set(missing.map(fileOf))].sort();
     dbChecks.push({ id: "tables", ok: missing.length === 0, detail: missing.length ? `missing: ${missing.sort().join(", ")} → run migration ${files.join(", ")} in the Supabase SQL Editor` : undefined });
+    // Migration 0005 adds columns (letters 2.0, duplicate-free notifications), not tables.
+    const [letters2, notifs2] = await Promise.all([
+      db.from("scheduled_messages").select("origin, trigger_key, i18n, favorite_at, saved_at").limit(0),
+      db.from("notifications").select("category, dedupe_key").limit(0),
+    ]);
+    dbChecks.push({ id: "letters2", ok: !letters2.error && !notifs2.error, detail: letters2.error || notifs2.error ? "letters 2.0 columns missing → run migration 0005 in the Supabase SQL Editor" : undefined });
     try {
       const res = await fetch(`${env.supabaseUrl}/auth/v1/settings`, { headers: { apikey: env.supabaseAnonKey }, cache: "no-store", signal: AbortSignal.timeout(6000) });
       if (!res.ok) {

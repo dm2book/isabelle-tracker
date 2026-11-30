@@ -67,7 +67,7 @@ async function run(req: Request) {
       const { data: due } = await db.from("scheduled_messages").select("id").eq("recipient_id", userId).lte("deliver_at", now.toISOString()).is("pushed_at", null);
       if (due?.length) {
         await db.from("scheduled_messages").update({ pushed_at: now.toISOString() }).in("id", due.map((m) => m.id));
-        sent += await sendPush(userId, { title: translate(prefs.lang, "notifications.letterTitle"), body: translate(prefs.lang, "notifications.letterBody"), url: "/surprises", tag: "letter" });
+        sent += await sendPush(userId, { title: translate(prefs.lang, "notifications.letterTitle"), body: translate(prefs.lang, "notifications.letterBody"), url: "/letters", tag: "letter" });
       }
     }
 

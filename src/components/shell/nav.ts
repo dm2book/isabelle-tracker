@@ -1,5 +1,5 @@
 import {
-  Home, Map, Sofa, Palette, Cat, Apple, GlassWater, CalendarHeart, Star, Package, Gift, BookHeart, Settings, Bell, Shield, Flower2,
+  Home, Map, Sofa, Palette, Cat, Apple, GlassWater, CalendarHeart, Star, Package, Gift, BookHeart, Settings, Bell, Shield, Flower2, Mail,
   type LucideIcon,
 } from "lucide-react";
 import type { TKey } from "@/lib/i18n";
@@ -26,6 +26,7 @@ export const NAV: NavItem[] = [
   { id: "comfort", href: "/comfort", label: "nav.comfort", emoji: "🌷", icon: Flower2, group: "care" },
   { id: "quests", href: "/quests", label: "nav.quests", emoji: "⭐", icon: Star, group: "magic" },
   { id: "inventory", href: "/inventory", label: "nav.inventory", emoji: "🧺", icon: Package, group: "magic" },
+  { id: "letters", href: "/letters", label: "nav.letters", emoji: "💌", icon: Mail, group: "magic" },
   { id: "surprises", href: "/surprises", label: "nav.surprises", emoji: "🎁", icon: Gift, group: "magic" },
   { id: "notifications", href: "/notifications", label: "nav.notifications", emoji: "🔔", icon: Bell, group: "system" },
   { id: "settings", href: "/settings", label: "nav.settings", emoji: "⚙️", icon: Settings, group: "system" },

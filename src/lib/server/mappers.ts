@@ -40,7 +40,28 @@ export const scrapToRow = (e: ScrapEntry, userId: string) => ({
 
 export const notifFromRow = (r: Row): AppNotification => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, link: r.link, readAt: r.read_at, createdAt: r.created_at });
 
-export const letterFromRow = (r: Row): Letter => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, deliverAt: r.deliver_at, openedAt: r.opened_at });
+export const letterFromRow = (r: Row): Letter => ({
+  id: r.id,
+  kind: r.kind,
+  title: r.title,
+  body: r.body,
+  deliverAt: r.deliver_at,
+  openedAt: r.opened_at,
+  origin: r.origin ?? "personal",
+  category: r.category ?? null,
+  templateId: r.template_id ?? null,
+  triggerKey: r.trigger_key ?? null,
+  i18n: r.i18n ?? null,
+  signedAs: r.signed_as ?? null,
+  envelope: r.envelope ?? null,
+  favoriteAt: r.favorite_at ?? null,
+  savedAt: r.saved_at ?? null,
+});
+
+/** Columns Isabelle's app reads (migration 0005). The old set is used if 0005 has not been run yet. */
+export const LETTER_COLUMNS =
+  "id, kind, title, body, deliver_at, opened_at, origin, category, template_id, trigger_key, i18n, signed_as, envelope, favorite_at, saved_at";
+export const LETTER_COLUMNS_V1 = "id, kind, title, body, deliver_at, opened_at";
 
 /** Gift summary for the recipient. Never includes a code or a code id. */
 export const giftFromRow = (r: Row): GiftSummary => ({

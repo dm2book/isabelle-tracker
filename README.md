@@ -25,7 +25,7 @@ The app switches to cloud mode automatically when the Supabase variables **and**
 Full phone-friendly walkthrough: see the steps Claude gave in the chat, summarised here.
 
 1. **Supabase project** in an **EU region** (West EU – Paris, or Central EU – Frankfurt).
-2. **SQL Editor** → run `supabase/migrations/0001_init.sql`, then `0002_explicit_grants.sql`, then `0003_invitations_imports.sql`, then `0004_password_resets.sql` (each is safe to re-run).
+2. **SQL Editor** → run `supabase/migrations/0001_init.sql`, then `0002_explicit_grants.sql`, then `0003_invitations_imports.sql`, then `0004_password_resets.sql`, then `0005_letters_notifications.sql` (each is safe to re-run).
 3. **Authentication → Sign In / Providers** → turn **off** "Allow new users to sign up".
 4. **Authentication → URL Configuration** → Site URL = your production URL; add `<site>/auth/callback` to Redirect URLs.
 5. **Authentication → Users → Add user** → create **Ewan's** account (email + password, auto-confirm). Admin accounts are never created from the app.

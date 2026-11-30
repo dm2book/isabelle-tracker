@@ -3,8 +3,10 @@
 import { create } from "zustand";
 import type {
   AppMode, AppNotification, CalendarEvent, DiaryEntry, Effect, FoodEntry, GameEventType, GameResult, GameState,
-  GiftSummary, HeartTicket, Preferences, Profile, PublicConfig, Room, ScrapEntry, WaterEntry, WorldSnapshot,
+  GiftSummary, HeartTicket, Letter, Preferences, Profile, PublicConfig, Room, ScrapEntry, WaterEntry, WorldSnapshot,
 } from "@/lib/types";
+import { detectTriggers, historyFrom, planLetters } from "@/lib/letters/plan";
+import { translate } from "@/lib/i18n";
 import { emptySnapshot, mergePrefs } from "@/lib/defaults";
 import { applyGameAction, GameError, normalizeGame, rollHeartVariant, type GameAction } from "@/lib/game/engine";
 import { DEFAULT_HEART_CAP, HEART_TICKET_TTL_MS } from "@/lib/game/rules";
@@ -29,6 +31,8 @@ interface OpResult {
   game?: GameState;
   effects?: Effect[];
   notifications?: AppNotification[];
+  /** New automatic letters (cloud: delivered by the server). */
+  letters?: Letter[];
 }
 
 export interface WorldState extends WorldSnapshot {
@@ -39,7 +43,7 @@ export interface WorldState extends WorldSnapshot {
   isAdmin: boolean;
   toasts: Toast[];
   companionCue: { anim: CompanionAnim | null; say: string | null; key: number };
-  overlay: { hug: boolean; levelUp: number | null; golden: Effect | null; gift: GiftSummary | null; giftPreview: boolean };
+  overlay: { hug: boolean; levelUp: number | null; golden: Effect | null; gift: GiftSummary | null; giftPreview: boolean; letter: string | null };
   pendingEffects: Effect[];
 
   boot: () => Promise<void>;
@@ -74,6 +78,10 @@ export interface WorldState extends WorldSnapshot {
   markRead: (id: string) => void;
   markAllRead: () => void;
   openLetter: (id: string) => void;
+  /** Mark (or unmark) a letter as a favourite. */
+  favoriteLetter: (id: string, on: boolean) => void;
+  /** Keep (or stop keeping) a letter in her scrapbook. */
+  keepLetter: (id: string, on: boolean) => void;
   openGift: (id: string) => void;
   revealGift: (id: string) => Promise<{ code: string; demo: boolean; already: boolean }>;
   addLocalDemoGift: (g: Omit<GiftSummary, "id" | "status" | "sentAt" | "openedAt" | "revealedAt">) => void;
@@ -187,17 +195,52 @@ export const useWorld = create<WorldState>()((set, get) => {
     if (r.game) set({ game: r.game });
     if (r.notifications?.length) set((s) => ({ notifications: [...r.notifications!, ...s.notifications].slice(0, 200) }));
     if (r.effects?.length) set((s) => ({ pendingEffects: [...s.pendingEffects, ...r.effects!] }));
+    if (r.letters?.length) {
+      set((s) => {
+        const known = new Set(s.letters.map((l) => l.id));
+        return { letters: [...r.letters!.filter((l) => !known.has(l.id)), ...s.letters] };
+      });
+    }
+  };
+
+  /** Device mode: the same rules as the server decide which real moments bring a letter. */
+  const localLetters = (before: GameState, after: GameState, action: GameAction, effects: Effect[], now: Date) => {
+    const s = get();
+    const tz = s.prefs.timezone;
+    const today = dateKey(now, tz);
+    const triggers = detectTriggers(before, after, action, effects, { today, birthday: s.profile.birthday, seed: "device", onboarded: s.profile.onboarded });
+    if (!triggers.length) return { letters: [] as Letter[], notes: [] as AppNotification[] };
+    const drafts = planLetters(
+      triggers,
+      historyFrom(s.letters, today, tz),
+      { prefs: s.prefs.letters, enabled: true, approved: new Set() },
+      { name: s.profile.displayName, world: s.profile.worldName, mimi: s.prefs.companion.name },
+      cryptoRand,
+    );
+    const at = now.toISOString();
+    const letters = drafts.map<Letter>((d) => ({
+      id: uuid(), kind: "letter", title: d.i18n[s.prefs.lang].title, body: d.i18n[s.prefs.lang].body, deliverAt: at,
+      openedAt: d.opened ? at : null, origin: d.origin, category: d.category, templateId: d.templateId, triggerKey: d.triggerKey,
+      i18n: d.i18n, signedAs: d.signedAs, envelope: d.envelope, favoriteAt: null, savedAt: null,
+    }));
+    const notes = letters.filter((l) => !l.openedAt).map<AppNotification>((l) => ({
+      id: uuid(), kind: "message", readAt: null, createdAt: at, link: "/letters", body: l.title,
+      title: translate(s.prefs.lang, l.signedAs === "ewan" ? "letters.notifEwan" : "letters.notifMimi", { mimi: s.prefs.companion.name || "Mimi" }),
+    }));
+    return { letters, notes };
   };
 
   const localGame = (action: GameAction): GameResult => {
     const s = get();
+    const now = new Date();
     const res = applyGameAction(s.game, action, {
-      now: new Date(), tz: s.prefs.timezone, rand: cryptoRand, heartCap: DEFAULT_HEART_CAP,
+      now, tz: s.prefs.timezone, rand: cryptoRand, heartCap: DEFAULT_HEART_CAP,
     });
     const notes = notificationsFromEffects(res.effects, s.prefs.lang).map<AppNotification>((n) => ({
       ...n, id: uuid(), readAt: null, createdAt: new Date().toISOString(),
     }));
-    applyOp({ game: res.game, effects: res.effects, notifications: notes });
+    const mail = localLetters(s.game, res.game, action, res.effects, now);
+    applyOp({ game: res.game, effects: res.effects, notifications: [...mail.notes, ...notes], letters: mail.letters });
     persistLocal();
     return res;
   };
@@ -226,7 +269,7 @@ export const useWorld = create<WorldState>()((set, get) => {
     isAdmin: false,
     toasts: [],
     companionCue: { anim: null, say: null, key: 0 },
-    overlay: { hug: false, levelUp: null, golden: null, gift: null, giftPreview: false },
+    overlay: { hug: false, levelUp: null, golden: null, gift: null, giftPreview: false, letter: null },
     pendingEffects: [],
 
     async boot() {
@@ -485,6 +528,18 @@ export const useWorld = create<WorldState>()((set, get) => {
       set((s) => ({ letters: s.letters.map((l) => (l.id === id ? { ...l, openedAt: l.openedAt ?? now } : l)) }));
       persistLocal();
       if (get().mode === "cloud") rpc("letter.open", { id }).catch(() => {});
+    },
+    favoriteLetter(id, on) {
+      const at = on ? new Date().toISOString() : null;
+      set((s) => ({ letters: s.letters.map((l) => (l.id === id ? { ...l, favoriteAt: at } : l)) }));
+      persistLocal();
+      if (get().mode === "cloud") rpc("letter.favorite", { id, on }).catch(() => get().toast({ text: "error", tone: "error" }));
+    },
+    keepLetter(id, on) {
+      const at = on ? new Date().toISOString() : null;
+      set((s) => ({ letters: s.letters.map((l) => (l.id === id ? { ...l, savedAt: at } : l)) }));
+      persistLocal();
+      if (get().mode === "cloud") rpc("letter.keep", { id, on }).catch(() => get().toast({ text: "error", tone: "error" }));
     },
     openGift(id) {
       const now = new Date().toISOString();

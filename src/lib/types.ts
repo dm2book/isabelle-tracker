@@ -140,6 +140,7 @@ export interface Preferences {
   };
   /** "Mon confort": what Isabelle chooses to see, or not. Only she can see or change it. */
   comfort: ComfortPrefs;
+  letters: LetterPrefs;
   roomPresets: RoomPreset[];
   favoriteItems: string[];
   tasks: PersonalTask[];
@@ -279,13 +280,46 @@ export interface AppNotification {
 }
 
 // ---------- Messages & gifts from Ewan ----------
+export type MessageCategory =
+  | "ewan" | "family" | "friendship" | "mimi" | "dreams" | "confidence"
+  | "comfort" | "memories" | "creativity" | "celebration" | "seasonal";
+/** Who really wrote a letter. Automatic letters are never presented as written by a real person. */
+export type MessageOrigin = "personal" | "approved_template" | "mimi_automatic" | "app_automatic";
+export type LetterSigner = "ewan" | "mimi" | "world";
+export type EnvelopeStyle = "rose" | "lavender" | "mint" | "sky" | "gold" | "winter";
+export interface LetterText {
+  title: string;
+  body: string;
+}
+
 export interface Letter {
   id: string;
   kind: "letter" | "bottle";
+  /** Fallback text (letters written before FR/EN existed); `i18n` wins when present. */
   title: string;
   body: string;
   deliverAt: string;
   openedAt: string | null;
+  origin?: MessageOrigin;
+  category?: MessageCategory | null;
+  templateId?: string | null;
+  triggerKey?: string | null;
+  i18n?: Partial<Record<Lang, LetterText>> | null;
+  signedAs?: LetterSigner | null;
+  envelope?: EnvelopeStyle | null;
+  favoriteAt?: string | null;
+  /** Kept in her scrapbook. */
+  savedAt?: string | null;
+}
+
+/** Isabelle's own choices for letters (kept in her preferences; only she can change them). */
+export interface LetterPrefs {
+  /** Automatic little letters from Mimi and her world. */
+  auto: boolean;
+  /** Categories she does not want to receive automatically (Ewan's own letters always arrive). */
+  off: MessageCategory[];
+  /** Mimi brings new letters with a little animation (off: only a badge). */
+  courier: boolean;
 }
 
 export type GiftAnimation = "hug" | "present" | "hearts" | "confetti" | "rare";

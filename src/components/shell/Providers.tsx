@@ -10,6 +10,7 @@ import { ConnectionStatus } from "./ConnectionStatus";
 import { HugOverlay } from "@/components/overlays/HugOverlay";
 import { LevelUpOverlay, GoldenOverlay } from "@/components/overlays/Celebrations";
 import { GiftExperience } from "@/components/overlays/GiftExperience";
+import { LetterOverlay } from "@/components/letters/LetterReveal";
 import { configureSound } from "@/lib/sound";
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -42,6 +43,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <LevelUpOverlay />
       <GoldenOverlay />
       <GiftExperience />
+      <LetterOverlay />
     </MotionConfig>
   );
 }

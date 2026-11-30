@@ -23,3 +23,25 @@ export async function saveAppSettings(s: AppSettings) {
   const { error } = await serviceClient().from("app_settings").upsert({ key: "rewards", value: s, updated_at: new Date().toISOString() });
   if (error) throw error;
 }
+
+/** Ewan's choices for letters: the main switch for automatic letters and the templates he approved. */
+export interface LetterSettings {
+  autoEnabled: boolean;
+  approved: string[];
+}
+
+export const DEFAULT_LETTER_SETTINGS: LetterSettings = { autoEnabled: true, approved: [] };
+
+export async function getLetterSettings(): Promise<LetterSettings> {
+  const { data } = await serviceClient().from("app_settings").select("value").eq("key", "letters").maybeSingle();
+  const v = (data?.value as Partial<LetterSettings> | null) ?? {};
+  return {
+    autoEnabled: typeof v.autoEnabled === "boolean" ? v.autoEnabled : DEFAULT_LETTER_SETTINGS.autoEnabled,
+    approved: Array.isArray(v.approved) ? v.approved.filter((x): x is string => typeof x === "string").slice(0, 200) : [],
+  };
+}
+
+export async function saveLetterSettings(s: LetterSettings) {
+  const { error } = await serviceClient().from("app_settings").upsert({ key: "letters", value: s, updated_at: new Date().toISOString() });
+  if (error) throw error;
+}

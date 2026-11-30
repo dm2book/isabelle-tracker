@@ -58,6 +58,7 @@ export function defaultPrefs(lang: Lang = "fr"): Preferences {
     // Food and water stay off Home, so nobody looking at the screen sees them, unless Isabelle chooses otherwise.
     privacy: { wellnessOnHome: false, ageGroup: null, consent: null },
     comfort: { noFood: false, quiet: false, readable: false },
+    letters: { auto: true, off: [], courier: true },
     roomPresets: [],
     favoriteItems: [],
     tasks: [],
@@ -110,6 +111,7 @@ export function mergePrefs(p: Partial<Preferences> | null | undefined): Preferen
     wellness: { ...d.wellness, ...(p.wellness ?? {}) },
     privacy: { ...d.privacy, ...(p.privacy ?? {}) },
     comfort: { ...d.comfort, ...(p.comfort ?? {}) },
+    letters: { ...d.letters, ...(p.letters ?? {}), off: Array.isArray(p.letters?.off) ? p.letters.off : d.letters.off },
     customThemes: p.customThemes ?? [],
     palettes: p.palettes ?? d.palettes,
     roomPresets: p.roomPresets ?? [],

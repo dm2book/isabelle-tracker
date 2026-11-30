@@ -125,7 +125,7 @@ export default function HomePage() {
               </div>
             </Link>
           )}
-          <Link href="/surprises" className="card p-4">
+          <Link href="/letters" className="card p-4">
             <div className="relative z-[1]">
               <p className="title text-sm">📮 {t("home.mailbox")}</p>
               <p className="mt-1 text-sm font-bold">{newLetters ? t("home.newLetters", { count: newLetters }) : t("home.noLetters")}</p>

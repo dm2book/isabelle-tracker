@@ -3,7 +3,7 @@ import { getSession, serviceClient, type Session } from "@/lib/server/supabase";
 import { fail, ok } from "@/lib/server/http";
 import { loadGame } from "@/lib/server/game";
 import {
-  diaryFromRow, eventFromRow, foodFromRow, GIFT_COLUMNS, giftFromRow, letterFromRow, notifFromRow, roomFromRow, roomToRow, scrapFromRow, waterFromRow,
+  diaryFromRow, eventFromRow, foodFromRow, GIFT_COLUMNS, giftFromRow, LETTER_COLUMNS, LETTER_COLUMNS_V1, letterFromRow, notifFromRow, roomFromRow, roomToRow, scrapFromRow, waterFromRow,
 } from "@/lib/server/mappers";
 import { defaultPrefs, defaultProfile, mergePrefs } from "@/lib/defaults";
 import { starterRooms } from "@/lib/rooms/templates";
@@ -13,7 +13,10 @@ import type { Preferences, Profile, WorldSnapshot } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-/** Letters whose delivery time has passed get an in-app notification (once). */
+/**
+ * Letters from Ewan whose delivery time has passed get one in-app notification. The dedupe key makes
+ * this safe when two tabs or two requests do it at the same time.
+ */
 async function deliverDueLetters(s: Session, lang: "fr" | "en") {
   const db = serviceClient();
   const { data } = await db
@@ -24,26 +27,31 @@ async function deliverDueLetters(s: Session, lang: "fr" | "en") {
     .is("notified_at", null);
   if (!data?.length) return;
   await db.from("scheduled_messages").update({ notified_at: new Date().toISOString() }).in("id", data.map((m) => m.id));
-  await db.from("notifications").insert(
-    data.map((m) => ({
-      user_id: s.user.id,
-      kind: "message",
-      title: translate(lang, m.kind === "bottle" ? "surprises.bottleFound" : "notifications.letterTitle"),
-      body: translate(lang, "notifications.letterBody"),
-      link: "/surprises",
-    })),
-  );
+  const rows = data.map((m) => ({
+    user_id: s.user.id,
+    kind: "message",
+    title: translate(lang, m.kind === "bottle" ? "surprises.bottleFound" : "notifications.letterTitle"),
+    body: translate(lang, "notifications.letterBody"),
+    link: m.kind === "bottle" ? "/surprises" : "/letters",
+  }));
+  const withKeys = await db
+    .from("notifications")
+    .upsert(rows.map((r, i) => ({ ...r, category: "ewan", dedupe_key: `letter:${data[i].id}` })), { onConflict: "user_id,dedupe_key", ignoreDuplicates: true });
+  // Before migration 0005 the dedupe columns do not exist yet: keep the old behaviour.
+  if (withKeys.error) await db.from("notifications").insert(rows);
 }
 
 async function inbox(s: Session) {
-  const [notifications, letters, gifts] = await Promise.all([
+  const letterQuery = (cols: string) => s.db.from("scheduled_messages").select(cols).order("deliver_at", { ascending: false }).limit(200);
+  const [notifications, lettersNew, gifts] = await Promise.all([
     s.db.from("notifications").select("*").order("created_at", { ascending: false }).limit(100),
-    s.db.from("scheduled_messages").select("id, kind, title, body, deliver_at, opened_at").order("deliver_at", { ascending: false }).limit(100),
+    letterQuery(LETTER_COLUMNS),
     s.db.from("gift_deliveries").select(GIFT_COLUMNS).order("sent_at", { ascending: false }).limit(50),
   ]);
+  const letters = lettersNew.error ? await letterQuery(LETTER_COLUMNS_V1) : lettersNew;
   return {
     notifications: (notifications.data ?? []).map(notifFromRow),
-    letters: (letters.data ?? []).map(letterFromRow),
+    letters: ((letters.data ?? []) as unknown as Record<string, unknown>[]).map(letterFromRow),
     gifts: (gifts.data ?? []).map(giftFromRow),
   };
 }

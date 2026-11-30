@@ -6,8 +6,10 @@ import { notificationsFromEffects } from "../game/notify";
 import { dateKey, DEFAULT_TZ } from "../time";
 import { notifFromRow } from "./mappers";
 import { HttpError } from "./http";
-import type { AppNotification, Effect, GameState, Lang } from "../types";
+import type { AppNotification, Effect, GameState, Lang, Letter } from "../types";
 import type { DerivedEvent } from "../game/derive";
+import { detectTriggers, type Trigger } from "../letters/plan";
+import { deliverLetters } from "./letters";
 
 export interface RunCtx {
   tz?: string;
@@ -19,6 +21,8 @@ export interface RunResult {
   game: GameState;
   effects: Effect[];
   notifications: AppNotification[];
+  /** Automatic letters these moments brought (usually none). */
+  letters: Letter[];
 }
 
 export async function loadGame(userId: string, tz = DEFAULT_TZ): Promise<{ state: GameState; version: number }> {
@@ -35,12 +39,21 @@ export async function loadGame(userId: string, tz = DEFAULT_TZ): Promise<{ state
 export async function runGame(userId: string, actions: GameAction[], ctx: RunCtx = {}): Promise<RunResult> {
   const db = serviceClient();
   const tz = ctx.tz ?? DEFAULT_TZ;
+  // Her birthday (and whether the welcome is finished) only matter on a visit.
+  const profile = actions.some((a) => a.type === "visit")
+    ? (await db.from("profiles").select("birthday, onboarded").eq("id", userId).maybeSingle()).data
+    : null;
+  const birthday = (profile?.birthday as string | null | undefined) ?? null;
+  const onboarded = profile?.onboarded === true;
   for (let attempt = 0; attempt < 5; attempt++) {
     const { state, version } = await loadGame(userId, tz);
     let game = state;
     const effects: Effect[] = [];
+    const triggers: Trigger[] = [];
     for (const action of actions) {
-      const r = applyGameAction(game, action, { now: new Date(), tz, rand: secureRand, heartCap: ctx.heartCap ?? 20 });
+      const now = new Date();
+      const r = applyGameAction(game, action, { now, tz, rand: secureRand, heartCap: ctx.heartCap ?? 20 });
+      triggers.push(...detectTriggers(game, r.game, action, r.effects, { today: dateKey(now, tz), birthday, seed: userId, onboarded }));
       game = r.game;
       effects.push(...r.effects);
     }
@@ -58,7 +71,9 @@ export async function runGame(userId: string, actions: GameAction[], ctx: RunCtx
         const { data: rows } = await db.from("notifications").insert(notes.map((n) => ({ ...n, user_id: userId }))).select("*");
         notifications = (rows ?? []).map(notifFromRow);
       }
-      return { game, effects, notifications };
+      // Only after the game step is saved, so a retried step can never bring a letter twice.
+      const delivered = await deliverLetters(userId, triggers);
+      return { game, effects, notifications: [...delivered.notifications, ...notifications], letters: delivered.letters };
     }
   }
   throw new HttpError("conflict", 409);

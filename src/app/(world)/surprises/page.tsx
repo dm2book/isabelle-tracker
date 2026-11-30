@@ -1,12 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useRef, useState } from "react";
 import { useToday } from "@/lib/client/clock";
 import { useWorld } from "@/store/world";
 import { useT } from "@/lib/i18n/use";
 import { PageHeader, Section } from "@/components/ui/bits";
-import { Sheet } from "@/components/ui/Sheet";
 import { Burst } from "@/components/effects/Burst";
 import { Companion } from "@/components/companion/Companion";
 import { formatDay } from "@/components/ui/DayNav";
@@ -16,6 +16,7 @@ import { currentSeason, isBirthday } from "@/lib/seasons";
 import { dateKey } from "@/lib/time";
 import { play } from "@/lib/sound";
 import type { Letter } from "@/lib/types";
+import { Envelope } from "@/components/letters/Envelope";
 
 function ScratchCard() {
   const { t, tl } = useT();
@@ -177,21 +178,17 @@ export default function SurprisesPage() {
   const look = useWorld((s) => s.prefs.companion);
   const tz = useWorld((s) => s.prefs.timezone);
   const heartCap = useWorld((s) => s.config?.heartCap ?? DEFAULT_HEART_CAP);
-  const openLetter = useWorld((s) => s.openLetter);
   const setOverlay = useWorld((s) => s.setOverlay);
-  const [letter, setLetter] = useState<Letter | null>(null);
   const today = useToday(tz);
 
   const season = today ? currentSeason(today) : null;
   const birthday = today ? isBirthday(today, profile.birthday) : false;
   const hearts = history.filter((h) => h.kind === "heart").slice(-12).reverse();
   const secretLetters = letters.filter((l) => l.kind === "letter");
+  const newLetters = secretLetters.filter((l) => !l.openedAt).length;
 
-  const showLetter = (l: Letter) => {
-    setLetter(l);
-    openLetter(l.id);
-    play("chime");
-  };
+  // Bottles from Ewan open in the same envelope experience as letters.
+  const showLetter = (l: Letter) => setOverlay({ letter: l.id });
 
   return (
     <div className="space-y-4">
@@ -225,24 +222,13 @@ export default function SurprisesPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Bottle onLetter={showLetter} />
         <Section title={`💌 ${t("surprises.letters")}`}>
-          {secretLetters.length === 0 ? (
-            <p className="text-sm text-muted">{t("surprises.noLetters")}</p>
-          ) : (
-            <ul className="space-y-2">
-              {secretLetters.map((l) => (
-                <li key={l.id}>
-                  <button onClick={() => showLetter(l)} className="card-flat flex w-full items-center gap-3 p-3 text-left">
-                    <span className="text-2xl" aria-hidden>{l.openedAt ? "📭" : "💌"}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold">{l.title || t("surprises.readLetter")}</span>
-                      <span className="text-xs text-muted capitalize">{formatDay(dateKey(new Date(l.deliverAt), tz), lang, { day: "numeric", month: "long" })}</span>
-                    </span>
-                    {!l.openedAt && <span className="chip">✨</span>}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <Link href="/letters" className="card-flat flex items-center gap-3 p-3">
+            <Envelope style="rose" width={70} mini phase={newLetters ? "closed" : "open"} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{newLetters ? t("letters.newCount", { count: newLetters }) : secretLetters.length ? t("letters.allRead") : t("surprises.noLetters")}</span>
+              <span className="text-sm text-muted">{t("letters.teaserOpen")} →</span>
+            </span>
+          </Link>
         </Section>
       </div>
 
@@ -299,15 +285,6 @@ export default function SurprisesPage() {
         )}
       </Section>
 
-      <Sheet open={!!letter} onClose={() => setLetter(null)} title={letter?.kind === "bottle" ? `🍾 ${t("surprises.bottle")}` : `💌 ${t("surprises.letters")}`} variant="center">
-        {letter && (
-          <div className="rounded-2xl bg-[#FFF8E7] p-5 text-[#5A2149]" style={{ fontFamily: "var(--font-patrick), var(--app-font)" }}>
-            {letter.title && <p className="mb-2 text-2xl">{letter.title}</p>}
-            <p className="text-lg leading-relaxed whitespace-pre-wrap">{letter.body}</p>
-            <p className="mt-4 text-right text-lg">— Ewan 💗</p>
-          </div>
-        )}
-      </Sheet>
     </div>
   );
 }

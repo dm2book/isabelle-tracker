@@ -9,7 +9,7 @@ import { applyComfort, comfortState, type ComfortChoices } from "@/lib/comfort";
 import type { AgeGroup } from "@/lib/types";
 
 /** Bump this when the privacy page changes in a way that needs a new "I agree". */
-export const PRIVACY_VERSION = "2026-11-28";
+export const PRIVACY_VERSION = "2026-11-30";
 
 const AGE_OPTIONS: (AgeGroup | "none")[] = ["under15", "15to17", "adult", "none"];
 

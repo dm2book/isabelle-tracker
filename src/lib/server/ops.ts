@@ -34,6 +34,7 @@ function must<T>(r: { error: unknown; data?: T }) {
 }
 
 const idOnly = z.object({ id: z.string().max(60) });
+const letterFlag = z.object({ id: z.string().uuid(), on: z.boolean() });
 
 export async function handleOp(s: Session, op: string, payload: unknown): Promise<OpResult> {
   const uid = s.user.id;
@@ -136,6 +137,14 @@ export async function handleOp(s: Session, op: string, payload: unknown): Promis
     }
     case "letter.open": {
       must(await serviceClient().from("scheduled_messages").update({ opened_at: new Date().toISOString() }).eq("id", idOnly.parse(p).id).eq("recipient_id", uid).lte("deliver_at", new Date().toISOString()).is("opened_at", null));
+      return null;
+    }
+    case "letter.favorite":
+    case "letter.keep": {
+      // Only her own, delivered letters; the browser can never change a letter's text or sender.
+      const { id, on } = letterFlag.parse(p);
+      const column = op === "letter.favorite" ? "favorite_at" : "saved_at";
+      must(await serviceClient().from("scheduled_messages").update({ [column]: on ? new Date().toISOString() : null }).eq("id", id).eq("recipient_id", uid).lte("deliver_at", new Date().toISOString()));
       return null;
     }
     case "gift.open": {

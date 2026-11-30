@@ -13,6 +13,8 @@ import { buildRoom } from "../rooms/templates";
 import { COINS_PER_DAY, START_COINS, daysSinceLaunch } from "../game/importCaps";
 import { dateKey } from "../time";
 import { emptySnapshot } from "../defaults";
+import { deliverLetters } from "./letters";
+import { handleOp } from "./ops";
 
 export type StepResult = { id: string; ok: boolean; detail?: string };
 
@@ -208,6 +210,46 @@ export async function runEndToEnd(admin: Session): Promise<StepResult[]> {
       const { data } = await svc.from("game_states").select("state").eq("user_id", t1!.user.id).single();
       if ((data?.state as { coins?: number })?.coins === 999999) throw new Error("coins were changed");
     }, [t1]);
+
+    // --- Letters 2.0 (migration 0005) ------------------------------------------------------------
+    let ewanLetter = "";
+    await step("e2e_letterBilingual", async () => {
+      const ins = await svc.from("scheduled_messages").insert({
+        sender_id: admin.user.id, recipient_id: t1!.user.id, kind: "letter", title: "Test", body: "Lettre test", deliver_at: new Date().toISOString(),
+        origin: "personal", signed_as: "ewan", category: "ewan", envelope: "rose",
+        i18n: { fr: { title: "Test", body: "Lettre test" }, en: { title: "Test", body: "Test letter" } },
+      }).select("id").single();
+      if (ins.error) throw new Error(`could not store a FR/EN letter (${ins.error.code}) → run migration 0005`);
+      ewanLetter = ins.data.id;
+      const { data } = await t1!.db.from("scheduled_messages").select("id, i18n, signed_as").eq("id", ewanLetter);
+      if ((data?.[0]?.i18n as { en?: { body?: string } } | null)?.en?.body !== "Test letter") throw new Error("she cannot read both languages");
+    }, [t1]);
+    await step("e2e_letterAutoOnce", async () => {
+      const trig = [{ type: "first_room" as const, key: "first_room" }];
+      const [a, b] = await Promise.all([deliverLetters(t1!.user.id, trig), deliverLetters(t1!.user.id, trig)]);
+      await deliverLetters(t1!.user.id, trig);
+      const { data } = await svc.from("scheduled_messages").select("id, signed_as, origin").eq("recipient_id", t1!.user.id).eq("trigger_key", "first_room");
+      if (data?.length !== 1) throw new Error(`the same moment delivered ${data?.length ?? 0} letters`);
+      if (data[0].signed_as === "ewan" || data[0].origin === "personal") throw new Error("an automatic letter was signed with Ewan’s name");
+      const { data: notes } = await svc.from("notifications").select("id").eq("user_id", t1!.user.id).eq("dedupe_key", `letter:${data[0].id}`);
+      if (notes?.length !== 1) throw new Error(`expected 1 notification, found ${notes?.length ?? 0}`);
+      return `delivered ${a.letters.length + b.letters.length} time(s) out of 3 calls`;
+    }, [ewanLetter]);
+    await step("e2e_letterNoFake", async () => {
+      const fake = await t1!.db.from("scheduled_messages").insert({ recipient_id: t1!.user.id, kind: "letter", body: "fake", deliver_at: new Date().toISOString(), signed_as: "ewan", origin: "personal" });
+      if (!fake.error) throw new Error("a fake letter from Ewan could be written from the browser");
+      const auto = await svc.from("scheduled_messages").insert({ recipient_id: t1!.user.id, kind: "letter", body: "x", deliver_at: new Date().toISOString(), signed_as: "ewan", origin: "mimi_automatic" });
+      if (!auto.error) throw new Error("an automatic letter could be signed Ewan");
+    }, [ewanLetter]);
+    await step("e2e_letterFavorite", async () => {
+      await handleOp({ ...s1(), isAdmin: false } as never, "letter.favorite", { id: ewanLetter, on: true });
+      await handleOp({ user: t2!.user, db: t2!.db, isAdmin: false } as never, "letter.keep", { id: ewanLetter, on: true });
+      const { data } = await svc.from("scheduled_messages").select("favorite_at, saved_at").eq("id", ewanLetter).single();
+      if (!data?.favorite_at) throw new Error("favourite not saved");
+      if (data.saved_at) throw new Error("another account could change her letter");
+      const seen = await t2!.db.from("scheduled_messages").select("id").eq("id", ewanLetter);
+      if (seen.data?.length) throw new Error("another account can read her letters");
+    }, [ewanLetter, t2]);
 
     // --- Gift with a fake code -------------------------------------------------------------------
     const fakeCode = `TEST-${tag.toUpperCase()}`;
